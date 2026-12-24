@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Soundboard-Fret Pyrometer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <canvas id="gameCanvas" aria-label="Soundboard-Fret Pyrometer Game Canvas"></canvas>
+
+    <div id="titleOverlay" class="overlay" role="dialog" aria-labelledby="gameTitle">
+      <div class="title-card">
+        <p class="eyebrow">A 2D Fantasy Prototype</p>
+        <h1 id="gameTitle">Soundboard-Fret<br />Pyrometer</h1>
+        <p class="subtitle">
+          Attune the arcane frets. Measure the ember resonance.
+        </p>
+        <button id="startButton" type="button" class="btn-start">
+          Start Game
+        </button>
+      </div>
+    </div>
+
+    <div id="hudOverlay" class="hud hidden" aria-hidden="true">
+      <span id="stateBadge" class="badge">Playing</span>
+      <button id="menuButton" type="button" class="btn-menu">
+        Title Screen
+      </button>
+    </div>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>

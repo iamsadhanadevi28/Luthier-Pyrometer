@@ -9,6 +9,7 @@
 const GAME_STATES = Object.freeze({
   TITLE: "TITLE",
   PLAYING: "PLAYING",
+  PAUSED: "PAUSED",
   GAME_OVER: "GAME_OVER",
   LEVEL_COMPLETE: "LEVEL_COMPLETE",
 });
@@ -59,6 +60,8 @@ const gameState = {
   failedMachineName: "",
   retryBtn: { x: 0, y: 0, w: 0, h: 0 },
   continueBtn: { x: 0, y: 0, w: 0, h: 0 },
+  resumeBtn: { x: 0, y: 0, w: 0, h: 0 },
+  mainMenuBtn: { x: 0, y: 0, w: 0, h: 0 },
   // Ambient temperature cycle system (balanced medium-difficulty intro)
   ambientCycle: {
     phase: "EXPANSION",
@@ -267,8 +270,14 @@ function bindEvents() {
       gameState.muted = !gameState.muted;
       return;
     }
-    if (event.code === "Escape") {
-      setScreen(GAME_STATES.TITLE);
+    if (event.code === "Escape" || event.code === "KeyP") {
+      if (gameState.screen === GAME_STATES.PLAYING) {
+        gameState.screen = GAME_STATES.PAUSED;
+      } else if (gameState.screen === GAME_STATES.PAUSED) {
+        gameState.screen = GAME_STATES.PLAYING;
+      } else if (gameState.screen === GAME_STATES.GAME_OVER || gameState.screen === GAME_STATES.LEVEL_COMPLETE) {
+        setScreen(GAME_STATES.TITLE);
+      }
       return;
     }
 
@@ -1354,6 +1363,16 @@ function startLevel2() {
 }
 
 function handleCanvasClick(mx, my) {
+  if (gameState.screen === GAME_STATES.PAUSED) {
+    if (pointInRect(mx, my, gameState.resumeBtn)) {
+      gameState.screen = GAME_STATES.PLAYING;
+    } else if (pointInRect(mx, my, gameState.retryBtn)) {
+      restartLevel();
+    } else if (pointInRect(mx, my, gameState.mainMenuBtn)) {
+      setScreen(GAME_STATES.TITLE);
+    }
+    return;
+  }
   if (gameState.screen === GAME_STATES.GAME_OVER) {
     if (pointInRect(mx, my, gameState.retryBtn)) {
       restartLevel();
@@ -2311,6 +2330,57 @@ function renderVictoryOverlay(w, h) {
 /**
  * Renders the current frame based on the active game state.
  */
+function renderPauseOverlay(w, h) {
+  ctx.save();
+  ctx.fillStyle = "rgba(10, 6, 14, 0.72)";
+  ctx.fillRect(0, 0, w, h);
+
+  const cardW = Math.min(340, w * 0.84);
+  const cardH = 216;
+  const cx = (w - cardW) * 0.5;
+  const cy = (h - cardH) * 0.5;
+
+  ctx.fillStyle = "rgba(24, 16, 30, 0.96)";
+  ctx.strokeStyle = "#c99746";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(cx, cy, cardW, cardH, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#f6eedc";
+  ctx.font = "700 22px Georgia, serif";
+  ctx.fillText("Paused", w * 0.5, cy + 40);
+
+  const btnW = 190;
+  const btnH = 34;
+  const btnX = w * 0.5 - btnW * 0.5;
+
+  const drawOverlayBtn = (y, label, fill, textCol) => {
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = "#c99746";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(btnX, y, btnW, btnH, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = textCol;
+    ctx.font = "700 12.5px system-ui, sans-serif";
+    ctx.fillText(label, w * 0.5, y + btnH * 0.5 + 0.5);
+    return { x: btnX, y, w: btnW, h: btnH };
+  };
+
+  gameState.resumeBtn = drawOverlayBtn(cy + 74, "Resume", "#5ae09a", "#102018");
+  gameState.retryBtn = drawOverlayBtn(cy + 118, "Restart Level", "#3a2520", "#f6eedc");
+  gameState.mainMenuBtn = drawOverlayBtn(cy + 162, "Main Menu", "#24182a", "#f6eedc");
+  ctx.restore();
+}
+
+/**
+ * Renders the current frame based on the active game state.
+ */
 function render() {
   ctx.save();
   if (gameState.screenShake > 0) {
@@ -2334,6 +2404,10 @@ function render() {
     ctx.globalAlpha = 1;
     renderPlayingUI();
     renderTutorial(gameState.canvasWidth, gameState.elapsedTime);
+  } else if (gameState.screen === GAME_STATES.PAUSED) {
+    renderMachines();
+    renderPlayingUI();
+    renderPauseOverlay(gameState.canvasWidth, gameState.canvasHeight);
   } else if (gameState.screen === GAME_STATES.GAME_OVER) {
     renderMachines();
     renderGameOverOverlay(gameState.canvasWidth, gameState.canvasHeight);

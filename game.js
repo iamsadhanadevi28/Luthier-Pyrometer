@@ -47,7 +47,43 @@ const gameState = {
   draggingFretMachineId: null,
   score: 0,
   cyclesCompleted: 0,
+  // Level 1 interactive tutorial state
+  tutorial: {
+    active: true,
+    step: 0,
+    completed: false,
+    successText: "",
+    successTimer: 0,
+    skipBtn: { x: 0, y: 0, w: 0, h: 0 },
+  },
 };
+
+const TUTORIAL_STEPS = [
+  {
+    title: "Step 1/4: Select a Machine",
+    text: "Click Hearth Viol (right) or press 2 / Tab to select it.",
+    targetMachineId: "hearth-viol",
+    targetControl: null,
+  },
+  {
+    title: "Step 2/4: Adjust the Fret",
+    text: "Click + (or press D / →) on Hearth Viol to warm its kiln.",
+    targetMachineId: "hearth-viol",
+    targetControl: "plusBtn",
+  },
+  {
+    title: "Step 3/4: Match Filament Color",
+    text: "Click Aether Lute's Color button (or W / S) to match Azure (TGT).",
+    targetMachineId: "aether-lute",
+    targetControl: "colorBtn",
+  },
+  {
+    title: "Step 4/4: Regulate Temperature",
+    text: "Keep matched machines in the green safe zone to complete 1 cycle!",
+    targetMachineId: null,
+    targetControl: null,
+  },
+];
 
 // DOM references
 const canvas = document.getElementById("gameCanvas");
@@ -119,6 +155,12 @@ function bindEvents() {
     gameState.input.keys.add(event.code);
 
     if (gameState.screen !== GAME_STATES.PLAYING) return;
+
+  updateTutorial(dt);
+  const tutorialProtectsCore =
+    gameState.currentLevel === 1 &&
+    gameState.tutorial.active &&
+    gameState.tutorial.step < 3;
 
   // Continuous kiln temperature regulation while holding Left/A or Right/D
   const selected = getSelectedMachine();
@@ -244,6 +286,12 @@ function update(dt) {
 
   if (gameState.screen !== GAME_STATES.PLAYING) return;
 
+  updateTutorial(dt);
+  const tutorialProtectsCore =
+    gameState.currentLevel === 1 &&
+    gameState.tutorial.active &&
+    gameState.tutorial.step < 3;
+
   // Continuous kiln temperature regulation while holding Left/A or Right/D
   const selected = getSelectedMachine();
   if (selected && selected.isActive && selected.coreHealth > 0) {
@@ -287,10 +335,10 @@ function update(dt) {
 
     if (isOverheat) {
       m.status = "OVERHEAT";
-      m.coreHealth = Math.max(0, m.coreHealth - 10 * dt);
+      if (!tutorialProtectsCore) m.coreHealth = Math.max(0, m.coreHealth - 10 * dt);
     } else if (!colorMatches) {
       m.status = "MISMATCH";
-      m.coreHealth = Math.max(0, m.coreHealth - 3.2 * dt);
+      if (!tutorialProtectsCore) m.coreHealth = Math.max(0, m.coreHealth - 3.2 * dt);
     } else if (isCold) {
       m.status = "COLD";
     } else {
@@ -985,6 +1033,12 @@ function layoutMachines() {
 function handleCanvasClick(mx, my) {
   if (gameState.screen !== GAME_STATES.PLAYING) return;
 
+  updateTutorial(dt);
+  const tutorialProtectsCore =
+    gameState.currentLevel === 1 &&
+    gameState.tutorial.active &&
+    gameState.tutorial.step < 3;
+
   // Continuous kiln temperature regulation while holding Left/A or Right/D
   const selected = getSelectedMachine();
   if (selected && selected.isActive && selected.coreHealth > 0) {
@@ -1000,6 +1054,15 @@ function handleCanvasClick(mx, my) {
   }
 
   for (const m of gameState.machines) {
+    // Check Skip Tutorial button first
+    if (gameState.currentLevel === 1 && gameState.tutorial.active && !gameState.tutorial.completed) {
+      if (pointInRect(mx, my, gameState.tutorial.skipBtn)) {
+        gameState.tutorial.active = false;
+        gameState.tutorial.completed = true;
+        return;
+      }
+    }
+
     if (pointInRect(mx, my, m.controls.minusBtn)) {
       gameState.selectedMachineId = m.id;
       adjustMachineFret(m, -1);
@@ -1337,6 +1400,134 @@ function renderPlayingUI() {
 }
 
 /**
+ * Advances the Level 1 tutorial when the player completes the current step.
+ */
+function advanceTutorial(message) {
+  const tut = gameState.tutorial;
+  tut.successText = message;
+  tut.successTimer = 2.0;
+  tut.step += 1;
+  if (tut.step >= TUTORIAL_STEPS.length) {
+    tut.completed = true;
+    tut.active = false;
+  }
+}
+
+/**
+ * Evaluates tutorial step completion and highlights.
+ */
+function updateTutorial(dt) {
+  const tut = gameState.tutorial;
+  if (tut.successTimer > 0) {
+    tut.successTimer = Math.max(0, tut.successTimer - dt);
+  }
+
+  if (gameState.currentLevel !== 1 || !tut.active || tut.completed) return;
+
+  const hearth = gameState.machines.find((m) => m.id === "hearth-viol");
+  const aether = gameState.machines.find((m) => m.id === "aether-lute");
+
+  if (tut.step === 0 && gameState.selectedMachineId === "hearth-viol") {
+    advanceTutorial("Great! Machine selected.");
+  } else if (tut.step === 1 && hearth && hearth.fret >= 3) {
+    advanceTutorial("Nice! Fret adjusted & kiln warming.");
+  } else if (tut.step === 2 && aether && aether.currentColorIndex === aether.targetColorIndex) {
+    advanceTutorial("Perfect! Filament color matched.");
+  } else if (tut.step === 3 && gameState.cyclesCompleted >= 1) {
+    advanceTutorial("Tutorial Complete! Great work!");
+  }
+}
+
+/**
+ * Draws the Level 1 tutorial instruction card and active control highlight.
+ */
+function renderTutorial(w, t) {
+  const tut = gameState.tutorial;
+  if (gameState.currentLevel !== 1) return;
+
+  // Success toast message when a step is completed or tutorial finishes
+  if (tut.successTimer > 0 && tut.successText) {
+    const alpha = Math.min(1, tut.successTimer);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "700 13px system-ui, sans-serif";
+    ctx.fillStyle = "#5ae09a";
+    ctx.fillText(`✓ ${tut.successText}`, w * 0.5, 118);
+    ctx.restore();
+  }
+
+  if (!tut.active || tut.completed) return;
+
+  const stepData = TUTORIAL_STEPS[tut.step];
+  if (!stepData) return;
+
+  // Pulsing highlight around the active tutorial target
+  if (stepData.targetMachineId) {
+    const targetM = gameState.machines.find((m) => m.id === stepData.targetMachineId);
+    if (targetM) {
+      const rect = stepData.targetControl ? targetM.controls[stepData.targetControl] : targetM.bounds;
+      const pulse = 0.65 + Math.sin(t * 5) * 0.35;
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 224, 102, ${pulse})`;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.roundRect(rect.x - 5, rect.y - 5, rect.w + 10, rect.h + 10, 8);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // Compact instruction card below the Level 1 title banner
+  const cardW = Math.min(480, w * 0.9);
+  const cardH = 52;
+  const cardX = (w - cardW) * 0.5;
+  const cardY = 66;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(24, 16, 30, 0.92)";
+  ctx.strokeStyle = "rgba(255, 204, 102, 0.72)";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.roundRect(cardX, cardY, cardW, cardH, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#ffae52";
+  ctx.font = "700 11px system-ui, sans-serif";
+  ctx.fillText(stepData.title, cardX + 14, cardY + 18);
+
+  ctx.fillStyle = "#f6eedc";
+  ctx.font = "11.5px system-ui, sans-serif";
+  ctx.fillText(stepData.text, cardX + 14, cardY + 36);
+
+  // Skip Tutorial button
+  const skipW = 78;
+  const skipH = 26;
+  const skipX = cardX + cardW - skipW - 10;
+  const skipY = cardY + (cardH - skipH) * 0.5;
+  tut.skipBtn = { x: skipX, y: skipY, w: skipW, h: skipH };
+
+  ctx.fillStyle = "#3a2520";
+  ctx.strokeStyle = "#c99746";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(skipX, skipY, skipW, skipH, 5);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#f6eedc";
+  ctx.font = "600 10.5px system-ui, sans-serif";
+  ctx.fillText("Skip Tutorial", skipX + skipW * 0.5, skipY + skipH * 0.5 + 0.5);
+  ctx.restore();
+}
+
+/**
  * Renders the current frame based on the active game state.
  */
 function render() {
@@ -1345,6 +1536,7 @@ function render() {
   if (gameState.screen === GAME_STATES.PLAYING) {
     renderMachines();
     renderPlayingUI();
+    renderTutorial(gameState.canvasWidth, gameState.elapsedTime);
   }
 }
 

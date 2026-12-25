@@ -41,6 +41,8 @@ const gameState = {
   machines: [],
   selectedMachineId: null,
   hoveredMachineId: null,
+  hoveredControl: null,
+  draggingFretMachineId: null,
   score: 0,
   cyclesCompleted: 0,
 };
@@ -101,22 +103,47 @@ function setScreen(nextScreen) {
 function bindEvents() {
   window.addEventListener("resize", resizeCanvas);
 
+  window.addEventListener("blur", () => {
+    gameState.input.keys.clear();
+    gameState.input.mouse.isDown = false;
+    gameState.draggingFretMachineId = null;
+  });
+
   window.addEventListener("keydown", (event) => {
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space", "Tab"].includes(event.code)) {
+      event.preventDefault();
+    }
+
     gameState.input.keys.add(event.code);
 
     if (gameState.screen !== GAME_STATES.PLAYING) return;
+
+  // Continuous kiln temperature regulation while holding Left/A or Right/D
+  const selected = getSelectedMachine();
+  if (selected && selected.isActive && selected.coreHealth > 0) {
+    const cooling = gameState.input.keys.has("ArrowLeft") || gameState.input.keys.has("KeyA");
+    const heating = gameState.input.keys.has("ArrowRight") || gameState.input.keys.has("KeyD");
+    if (cooling && !heating) {
+      selected.kilnTemp = Math.max(60, selected.kilnTemp - 65 * dt);
+      selected.temperature = Math.round(selected.kilnTemp);
+    } else if (heating && !cooling) {
+      selected.kilnTemp = Math.min(460, selected.kilnTemp + 65 * dt);
+      selected.temperature = Math.round(selected.kilnTemp);
+    }
+  }
 
     if (event.code === "Escape") {
       setScreen(GAME_STATES.TITLE);
       return;
     }
 
+    if (event.repeat) return;
+
     if (event.code === "Digit1") selectMachineByIndex(0);
     if (event.code === "Digit2") selectMachineByIndex(1);
     if (event.code === "Digit3") selectMachineByIndex(2);
 
     if (event.code === "Tab") {
-      event.preventDefault();
       cycleSelectedMachine();
     }
 
@@ -132,7 +159,6 @@ function bindEvents() {
     } else if (event.code === "ArrowDown" || event.code === "KeyS") {
       cycleMachineColor(selected, -1);
     } else if (event.code === "Space" || event.code === "Enter") {
-      event.preventDefault();
       if (selected.coreHealth > 0) {
         selected.isActive = !selected.isActive;
         setMachineFeedback(selected, selected.isActive ? "ACTIVE" : "PAUSED", "#f6eedc");
@@ -151,14 +177,23 @@ function bindEvents() {
     gameState.input.mouse.inside = true;
 
     if (gameState.screen === GAME_STATES.PLAYING) {
+      const mx = gameState.input.mouse.x;
+      const my = gameState.input.mouse.y;
+
       let hovered = null;
+      let hoveredCtrl = null;
       for (const m of gameState.machines) {
-        if (pointInRect(gameState.input.mouse.x, gameState.input.mouse.y, m.bounds)) {
+        if (pointInRect(mx, my, m.controls.minusBtn)) hoveredCtrl = { machineId: m.id, key: "minus" };
+        else if (pointInRect(mx, my, m.controls.plusBtn)) hoveredCtrl = { machineId: m.id, key: "plus" };
+        else if (pointInRect(mx, my, m.controls.colorBtn)) hoveredCtrl = { machineId: m.id, key: "color" };
+
+        if (pointInRect(mx, my, m.bounds)) {
           hovered = m.id;
           break;
         }
       }
       gameState.hoveredMachineId = hovered;
+      gameState.hoveredControl = hoveredCtrl;
     }
   });
 
@@ -170,6 +205,7 @@ function bindEvents() {
 
   window.addEventListener("mouseup", () => {
     gameState.input.mouse.isDown = false;
+    gameState.draggingFretMachineId = null;
   });
 
   canvas.addEventListener("mouseleave", () => {
@@ -205,6 +241,20 @@ function update(dt) {
   }
 
   if (gameState.screen !== GAME_STATES.PLAYING) return;
+
+  // Continuous kiln temperature regulation while holding Left/A or Right/D
+  const selected = getSelectedMachine();
+  if (selected && selected.isActive && selected.coreHealth > 0) {
+    const cooling = gameState.input.keys.has("ArrowLeft") || gameState.input.keys.has("KeyA");
+    const heating = gameState.input.keys.has("ArrowRight") || gameState.input.keys.has("KeyD");
+    if (cooling && !heating) {
+      selected.kilnTemp = Math.max(60, selected.kilnTemp - 65 * dt);
+      selected.temperature = Math.round(selected.kilnTemp);
+    } else if (heating && !cooling) {
+      selected.kilnTemp = Math.min(460, selected.kilnTemp + 65 * dt);
+      selected.temperature = Math.round(selected.kilnTemp);
+    }
+  }
 
   for (const m of gameState.machines) {
     if (m.feedbackTimer > 0) {
@@ -930,6 +980,20 @@ function layoutMachines() {
 function handleCanvasClick(mx, my) {
   if (gameState.screen !== GAME_STATES.PLAYING) return;
 
+  // Continuous kiln temperature regulation while holding Left/A or Right/D
+  const selected = getSelectedMachine();
+  if (selected && selected.isActive && selected.coreHealth > 0) {
+    const cooling = gameState.input.keys.has("ArrowLeft") || gameState.input.keys.has("KeyA");
+    const heating = gameState.input.keys.has("ArrowRight") || gameState.input.keys.has("KeyD");
+    if (cooling && !heating) {
+      selected.kilnTemp = Math.max(60, selected.kilnTemp - 65 * dt);
+      selected.temperature = Math.round(selected.kilnTemp);
+    } else if (heating && !cooling) {
+      selected.kilnTemp = Math.min(460, selected.kilnTemp + 65 * dt);
+      selected.temperature = Math.round(selected.kilnTemp);
+    }
+  }
+
   for (const m of gameState.machines) {
     if (pointInRect(mx, my, m.controls.minusBtn)) {
       gameState.selectedMachineId = m.id;
@@ -1126,10 +1190,15 @@ function drawPyrometerMachine(m, isHovered, isSelected, t) {
   }
 
   // Fret adjustment buttons (- / +) and Color cycle button
-  const drawBtn = (rect, label, borderColor) => {
-    ctx.fillStyle = isSelected ? "#3d2820" : "#281a18";
-    ctx.strokeStyle = borderColor || (isSelected ? currentColor.hex : "#b8863d");
-    ctx.lineWidth = 1.2;
+  const drawBtn = (rect, label, borderColor, ctrlKey) => {
+    const isBtnHovered =
+      gameState.hoveredControl &&
+      gameState.hoveredControl.machineId === m.id &&
+      gameState.hoveredControl.key === ctrlKey;
+
+    ctx.fillStyle = isBtnHovered ? "#563829" : isSelected ? "#3d2820" : "#281a18";
+    ctx.strokeStyle = isBtnHovered ? "#f6eedc" : borderColor || (isSelected ? currentColor.hex : "#b8863d");
+    ctx.lineWidth = isBtnHovered ? 1.8 : 1.2;
     ctx.beginPath();
     ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 5);
     ctx.fill();
@@ -1142,9 +1211,9 @@ function drawPyrometerMachine(m, isHovered, isSelected, t) {
     ctx.fillText(label, rect.x + rect.w * 0.5, rect.y + rect.h * 0.5 + 0.5);
   };
 
-  drawBtn(m.controls.minusBtn, "-");
-  drawBtn(m.controls.colorBtn, currentColor.name.toUpperCase(), currentColor.hex);
-  drawBtn(m.controls.plusBtn, "+");
+  drawBtn(m.controls.minusBtn, "-", null, "minus");
+  drawBtn(m.controls.colorBtn, currentColor.name.toUpperCase(), currentColor.hex, "color");
+  drawBtn(m.controls.plusBtn, "+", null, "plus");
 
   // Immediate floating feedback text above machine
   if (m.feedbackTimer > 0 && m.feedbackText) {
@@ -1196,13 +1265,13 @@ function renderPlayingUI() {
 
   ctx.save();
   if (selected) {
-    const barW = Math.min(520, w * 0.9);
-    const barH = 38;
+    const barW = Math.min(620, w * 0.94);
+    const barH = 52;
     const barX = (w - barW) * 0.5;
-    const barY = h - barH - 16;
+    const barY = h - barH - 14;
 
-    ctx.fillStyle = "rgba(20, 13, 24, 0.86)";
-    ctx.strokeStyle = "rgba(201, 151, 70, 0.55)";
+    ctx.fillStyle = "rgba(20, 13, 24, 0.88)";
+    ctx.strokeStyle = "rgba(201, 151, 70, 0.58)";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.roundRect(barX, barY, barW, barH, 8);
@@ -1212,11 +1281,18 @@ function renderPlayingUI() {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#f6eedc";
-    ctx.font = "12px system-ui, sans-serif";
+    ctx.font = "600 12px system-ui, sans-serif";
     ctx.fillText(
-      `Score: ${gameState.score}  |  ${selected.name}: ${selected.temperature}° (Safe ${selected.targetTempMin}°–${selected.targetTempMax}°)  |  [A/D or -/+] Temp  ·  [W/S or Color] Filament`,
+      `Score: ${gameState.score}  |  Cycles: ${gameState.cyclesCompleted}  |  ${selected.name}: ${selected.temperature}° (Safe ${selected.targetTempMin}°–${selected.targetTempMax}°)  |  Core ${Math.round(selected.coreHealth)}%`,
       w * 0.5,
-      barY + barH * 0.5
+      barY + 17
+    );
+    ctx.fillStyle = "rgba(194, 179, 156, 0.9)";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.fillText(
+      `[Click / 1-3 / Tab] Select  ·  [-/+ or A/D/←/→] Regulate Temp  ·  [Color / W/S/↑/↓] Filament  ·  [Space] Pause  ·  [Esc] Title`,
+      w * 0.5,
+      barY + 36
     );
   }
 

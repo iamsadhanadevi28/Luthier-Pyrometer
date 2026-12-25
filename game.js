@@ -38,6 +38,8 @@ const gameState = {
   // Ambient background embers for initial visual feel
   embers: [],
   // Interactive soundboard-fret pyrometer machines
+  currentLevel: 1,
+  levelTitle: "Level 1 — Apprentice Attunement",
   machines: [],
   selectedMachineId: null,
   hoveredMachineId: null,
@@ -900,12 +902,14 @@ function initMachines() {
     };
   };
 
+  // Level 1: two calm, beginner-friendly pyrometers with generous safe temperature ranges
+  gameState.currentLevel = 1;
+  gameState.levelTitle = "Level 1 — Apprentice Attunement";
   gameState.machines = [
-    makeMachine("aether-lute", "Aether Lute", 0, 0, 1, 2, 160, 230, true, 0),
-    makeMachine("hearth-viol", "Hearth Viol", 1, 1, 1, 4, 220, 290, true, 1.4),
-    makeMachine("cinder-harp", "Cinder Harp", 2, 2, 3, 5, 270, 340, true, 2.8),
+    makeMachine("aether-lute", "Aether Lute", 0, 0, 1, 3, 170, 260, true, 0),
+    makeMachine("hearth-viol", "Hearth Viol", 1, 1, 1, 2, 200, 290, true, 1.4),
   ];
-  gameState.selectedMachineId = gameState.machines[1].id;
+  gameState.selectedMachineId = gameState.machines[0].id;
   gameState.score = 0;
   gameState.cyclesCompleted = 0;
 }
@@ -957,9 +961,10 @@ function layoutMachines() {
   const benchH = 54 * propScale;
   const benchTopY = floorY - benchH * 0.45 - 2;
 
-  const machineW = Math.min(182, Math.max(134, w * 0.175));
-  const machineH = Math.min(196, Math.max(154, h * 0.3));
-  const centerXs = [w * 0.28, w * 0.5, w * 0.72];
+  const machineW = Math.min(198, Math.max(146, w * 0.19));
+  const machineH = Math.min(204, Math.max(162, h * 0.31));
+  const count = gameState.machines.length;
+  const centerXs = count === 2 ? [w * 0.34, w * 0.66] : [w * 0.28, w * 0.5, w * 0.72];
 
   for (const m of gameState.machines) {
     const x = centerXs[m.slot] - machineW * 0.5;
@@ -1264,6 +1269,29 @@ function renderPlayingUI() {
   const selected = getSelectedMachine();
 
   ctx.save();
+
+  // Level 1 title display banner at top center
+  const bannerW = Math.min(360, w * 0.78);
+  const bannerH = 44;
+  const bannerX = (w - bannerW) * 0.5;
+  const bannerY = 14;
+  ctx.fillStyle = "rgba(20, 13, 24, 0.84)";
+  ctx.strokeStyle = "rgba(201, 151, 70, 0.55)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(bannerX, bannerY, bannerW, bannerH, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#f6eedc";
+  ctx.font = "600 14px Georgia, serif";
+  ctx.fillText(gameState.levelTitle, w * 0.5, bannerY + 16);
+  ctx.fillStyle = "rgba(255, 198, 120, 0.85)";
+  ctx.font = "10.5px system-ui, sans-serif";
+  ctx.fillText("Match each TGT color & keep temperature in the green safe zone", w * 0.5, bannerY + 32);
+
   if (selected) {
     const barW = Math.min(620, w * 0.94);
     const barH = 52;

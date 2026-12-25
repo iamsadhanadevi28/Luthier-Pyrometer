@@ -11,6 +11,13 @@ const GAME_STATES = Object.freeze({
   PLAYING: "PLAYING",
 });
 
+const FILAMENT_COLORS = [
+  { name: "Azure", hex: "#5cd2ff", rgb: "92, 210, 255" },
+  { name: "Amber", hex: "#ffae52", rgb: "255, 174, 82" },
+  { name: "Crimson", hex: "#ff6b57", rgb: "255, 107, 87" },
+  { name: "Emerald", hex: "#5ae09a", rgb: "90, 224, 154" },
+];
+
 // Centralized game state
 const gameState = {
   screen: GAME_STATES.TITLE,
@@ -34,6 +41,8 @@ const gameState = {
   machines: [],
   selectedMachineId: null,
   hoveredMachineId: null,
+  score: 0,
+  cyclesCompleted: 0,
 };
 
 // DOM references
@@ -118,9 +127,16 @@ function bindEvents() {
       adjustMachineFret(selected, -1);
     } else if (event.code === "ArrowRight" || event.code === "KeyD") {
       adjustMachineFret(selected, 1);
+    } else if (event.code === "ArrowUp" || event.code === "KeyW") {
+      cycleMachineColor(selected, 1);
+    } else if (event.code === "ArrowDown" || event.code === "KeyS") {
+      cycleMachineColor(selected, -1);
     } else if (event.code === "Space" || event.code === "Enter") {
       event.preventDefault();
-      selected.isActive = !selected.isActive;
+      if (selected.coreHealth > 0) {
+        selected.isActive = !selected.isActive;
+        setMachineFeedback(selected, selected.isActive ? "ACTIVE" : "PAUSED", "#f6eedc");
+      }
     }
   });
 
@@ -186,6 +202,57 @@ function update(dt) {
     }
     if (ember.x < -10) ember.x = canvasWidth + 10;
     if (ember.x > canvasWidth + 10) ember.x = -10;
+  }
+
+  if (gameState.screen !== GAME_STATES.PLAYING) return;
+
+  for (const m of gameState.machines) {
+    if (m.feedbackTimer > 0) {
+      m.feedbackTimer = Math.max(0, m.feedbackTimer - dt);
+    }
+
+    if (m.coreHealth <= 0) {
+      m.status = "SHATTERED";
+      m.isActive = false;
+      continue;
+    }
+
+    if (!m.isActive) {
+      m.status = "IDLE";
+      m.kilnTemp = Math.max(80, m.kilnTemp - 10 * dt);
+      continue;
+    }
+
+    // Temperature drifts gently toward the fret setting + slight ambient kiln heat
+    const fretTargetTemp = 90 + (m.fret - 1) * 55;
+    m.kilnTemp += (fretTargetTemp - m.kilnTemp) * 0.9 * dt + 2.2 * dt;
+    m.kilnTemp = Math.max(60, Math.min(460, m.kilnTemp));
+    m.temperature = Math.round(m.kilnTemp);
+
+    const colorMatches = m.currentColorIndex === m.targetColorIndex;
+    const isOverheat = m.kilnTemp > m.targetTempMax;
+    const isCold = m.kilnTemp < m.targetTempMin;
+
+    if (isOverheat) {
+      m.status = "OVERHEAT";
+      m.coreHealth = Math.max(0, m.coreHealth - 10 * dt);
+    } else if (!colorMatches) {
+      m.status = "MISMATCH";
+      m.coreHealth = Math.max(0, m.coreHealth - 3.2 * dt);
+    } else if (isCold) {
+      m.status = "COLD";
+    } else {
+      m.status = "REGULATED";
+      m.regulationProgress += 0.2 * dt;
+      if (m.regulationProgress >= 1) {
+        m.regulationProgress = 0;
+        m.coreHealth = Math.min(100, m.coreHealth + 10);
+        gameState.score += 100;
+        gameState.cyclesCompleted += 1;
+        assignNewTarget(m);
+        setMachineFeedback(m, "REGULATED! +100", "#5ae09a");
+      }
+    }
   }
 }
 
@@ -715,70 +782,82 @@ function renderBackground() {
 /**
  * Seeds the three distinct Soundboard-Fret Pyrometer machines.
  */
+function setMachineFeedback(machine, text, color) {
+  machine.feedbackText = text;
+  machine.feedbackColor = color;
+  machine.feedbackTimer = 1.25;
+}
+
+function assignNewTarget(machine) {
+  const nextColor = (machine.targetColorIndex + 1 + Math.floor(Math.random() * (FILAMENT_COLORS.length - 1))) % FILAMENT_COLORS.length;
+  machine.targetColorIndex = nextColor;
+  const centerTemp = 150 + Math.floor(Math.random() * 5) * 45;
+  machine.targetTempMin = centerTemp - 30;
+  machine.targetTempMax = centerTemp + 30;
+  machine.accentHex = FILAMENT_COLORS[machine.currentColorIndex].hex;
+  machine.accentRgb = FILAMENT_COLORS[machine.currentColorIndex].rgb;
+}
+
+function cycleMachineColor(machine, delta = 1) {
+  if (machine.coreHealth <= 0) return;
+  const len = FILAMENT_COLORS.length;
+  machine.currentColorIndex = (machine.currentColorIndex + delta + len) % len;
+  const color = FILAMENT_COLORS[machine.currentColorIndex];
+  machine.accentHex = color.hex;
+  machine.accentRgb = color.rgb;
+
+  if (machine.currentColorIndex === machine.targetColorIndex) {
+    setMachineFeedback(machine, `${color.name} MATCH!`, "#5ae09a");
+  } else {
+    setMachineFeedback(machine, `${color.name} (MISMATCH)`, "#ffae52");
+  }
+}
+
 function initMachines() {
+  const makeMachine = (id, name, slot, targetColorIndex, currentColorIndex, fret, targetTempMin, targetTempMax, isActive, pulsePhase) => {
+    const color = FILAMENT_COLORS[currentColorIndex];
+    const startTemp = 90 + (fret - 1) * 55;
+    return {
+      id,
+      name,
+      accentHex: color.hex,
+      accentRgb: color.rgb,
+      targetColorIndex,
+      currentColorIndex,
+      slot,
+      fret,
+      minFret: 1,
+      maxFret: 7,
+      kilnTemp: startTemp,
+      temperature: startTemp,
+      targetTempMin,
+      targetTempMax,
+      filamentLevel: fret / 7,
+      coreHealth: 100,
+      regulationProgress: 0,
+      status: isActive ? "MISMATCH" : "IDLE",
+      feedbackText: "",
+      feedbackColor: "#f6eedc",
+      feedbackTimer: 0,
+      isActive,
+      pulsePhase,
+      bounds: { x: 0, y: 0, w: 0, h: 0 },
+      controls: {
+        minusBtn: { x: 0, y: 0, w: 0, h: 0 },
+        plusBtn: { x: 0, y: 0, w: 0, h: 0 },
+        colorBtn: { x: 0, y: 0, w: 0, h: 0 },
+      },
+    };
+  };
+
   gameState.machines = [
-    {
-      id: "aether-lute",
-      name: "Aether Lute",
-      accentHex: "#5cd2ff",
-      accentRgb: "92, 210, 255",
-      slot: 0,
-      fret: 2,
-      minFret: 1,
-      maxFret: 7,
-      temperature: 140,
-      filamentLevel: 2 / 7,
-      coreStability: 1,
-      isActive: true,
-      pulsePhase: 0,
-      bounds: { x: 0, y: 0, w: 0, h: 0 },
-      controls: {
-        minusBtn: { x: 0, y: 0, w: 0, h: 0 },
-        plusBtn: { x: 0, y: 0, w: 0, h: 0 },
-      },
-    },
-    {
-      id: "hearth-viol",
-      name: "Hearth Viol",
-      accentHex: "#ffae52",
-      accentRgb: "255, 174, 82",
-      slot: 1,
-      fret: 4,
-      minFret: 1,
-      maxFret: 7,
-      temperature: 280,
-      filamentLevel: 4 / 7,
-      coreStability: 1,
-      isActive: true,
-      pulsePhase: 1.4,
-      bounds: { x: 0, y: 0, w: 0, h: 0 },
-      controls: {
-        minusBtn: { x: 0, y: 0, w: 0, h: 0 },
-        plusBtn: { x: 0, y: 0, w: 0, h: 0 },
-      },
-    },
-    {
-      id: "cinder-harp",
-      name: "Cinder Harp",
-      accentHex: "#ff6b57",
-      accentRgb: "255, 107, 87",
-      slot: 2,
-      fret: 3,
-      minFret: 1,
-      maxFret: 7,
-      temperature: 210,
-      filamentLevel: 3 / 7,
-      coreStability: 1,
-      isActive: false,
-      pulsePhase: 2.8,
-      bounds: { x: 0, y: 0, w: 0, h: 0 },
-      controls: {
-        minusBtn: { x: 0, y: 0, w: 0, h: 0 },
-        plusBtn: { x: 0, y: 0, w: 0, h: 0 },
-      },
-    },
+    makeMachine("aether-lute", "Aether Lute", 0, 0, 1, 2, 160, 230, true, 0),
+    makeMachine("hearth-viol", "Hearth Viol", 1, 1, 1, 4, 220, 290, true, 1.4),
+    makeMachine("cinder-harp", "Cinder Harp", 2, 2, 3, 5, 270, 340, true, 2.8),
   ];
   gameState.selectedMachineId = gameState.machines[1].id;
+  gameState.score = 0;
+  gameState.cyclesCompleted = 0;
 }
 
 /**
@@ -805,13 +884,17 @@ function cycleSelectedMachine() {
 }
 
 /**
- * Updates a machine's fret level and simple static temperature display.
+ * Updates a machine's fret level and gives immediate temperature adjustment feedback.
  */
 function adjustMachineFret(machine, delta) {
+  if (machine.coreHealth <= 0) return;
   const next = Math.max(machine.minFret, Math.min(machine.maxFret, machine.fret + delta));
+  if (next === machine.fret) return;
   machine.fret = next;
   machine.filamentLevel = next / machine.maxFret;
-  machine.temperature = 60 + next * 55;
+  machine.kilnTemp = Math.max(60, Math.min(460, machine.kilnTemp + delta * 18));
+  machine.temperature = Math.round(machine.kilnTemp);
+  setMachineFeedback(machine, delta > 0 ? "HEAT UP ▲" : "COOL DOWN ▼", delta > 0 ? "#ffae52" : "#5cd2ff");
 }
 
 /**
@@ -824,24 +907,25 @@ function layoutMachines() {
   const benchH = 54 * propScale;
   const benchTopY = floorY - benchH * 0.45 - 2;
 
-  const machineW = Math.min(168, Math.max(122, w * 0.165));
-  const machineH = Math.min(164, Math.max(126, h * 0.25));
-  const centerXs = [w * 0.29, w * 0.5, w * 0.71];
+  const machineW = Math.min(182, Math.max(134, w * 0.175));
+  const machineH = Math.min(196, Math.max(154, h * 0.3));
+  const centerXs = [w * 0.28, w * 0.5, w * 0.72];
 
   for (const m of gameState.machines) {
     const x = centerXs[m.slot] - machineW * 0.5;
     const y = benchTopY - machineH + 2;
     m.bounds = { x, y, w: machineW, h: machineH };
 
-    const btnSize = Math.max(20, Math.min(26, machineW * 0.17));
+    const btnSize = Math.max(20, Math.min(24, machineW * 0.15));
     const btnY = y + machineH - btnSize - 10;
-    m.controls.minusBtn = { x: x + 12, y: btnY, w: btnSize, h: btnSize };
-    m.controls.plusBtn = { x: x + machineW - btnSize - 12, y: btnY, w: btnSize, h: btnSize };
+    m.controls.minusBtn = { x: x + 10, y: btnY, w: btnSize, h: btnSize };
+    m.controls.plusBtn = { x: x + machineW - btnSize - 10, y: btnY, w: btnSize, h: btnSize };
+    m.controls.colorBtn = { x: x + machineW * 0.5 - 32, y: btnY, w: 64, h: btnSize };
   }
 }
 
 /**
- * Handles mouse click selection and fret button interaction on machines.
+ * Handles mouse click selection, color cycling, and fret button interaction on machines.
  */
 function handleCanvasClick(mx, my) {
   if (gameState.screen !== GAME_STATES.PLAYING) return;
@@ -857,9 +941,15 @@ function handleCanvasClick(mx, my) {
       adjustMachineFret(m, 1);
       return;
     }
+    if (pointInRect(mx, my, m.controls.colorBtn)) {
+      gameState.selectedMachineId = m.id;
+      cycleMachineColor(m, 1);
+      return;
+    }
     if (pointInRect(mx, my, m.bounds)) {
-      if (gameState.selectedMachineId === m.id) {
+      if (gameState.selectedMachineId === m.id && m.coreHealth > 0) {
         m.isActive = !m.isActive;
+        setMachineFeedback(m, m.isActive ? "ACTIVE" : "PAUSED", "#f6eedc");
       } else {
         gameState.selectedMachineId = m.id;
       }
@@ -969,41 +1059,76 @@ function drawPyrometerMachine(m, isHovered, isSelected, t) {
   ctx.roundRect(filX, filY, filW, filH, 6);
   ctx.stroke();
 
-  // Temperature readout box
-  const tempX = x + w * 0.78;
-  const tempY = y + h * 0.44;
-  ctx.textAlign = "center";
-  ctx.fillStyle = m.isActive ? m.accentHex : "rgba(194, 179, 156, 0.55)";
-  ctx.font = `700 ${Math.max(11, Math.min(13, w * 0.088))}px monospace`;
-  ctx.fillText(`${m.isActive ? m.temperature : "--"}°`, tempX, tempY + 2);
-  ctx.fillStyle = "rgba(194, 179, 156, 0.75)";
-  ctx.font = "9px system-ui, sans-serif";
-  ctx.fillText(m.isActive ? "ACTIVE" : "IDLE", tempX, tempY + 15);
+  // Temperature readout & status
+  const tempX = x + w * 0.79;
+  const tempY = y + h * 0.36;
+  const targetColor = FILAMENT_COLORS[m.targetColorIndex];
+  const currentColor = FILAMENT_COLORS[m.currentColorIndex];
 
-  // Fretboard indicator dots
-  const fretY = y + h * 0.72;
-  const fretStartX = x + 16;
-  const fretSpan = w - 32;
-  ctx.strokeStyle = "rgba(201, 151, 70, 0.45)";
-  ctx.lineWidth = 1.5;
+  let statusColor = "rgba(194, 179, 156, 0.75)";
+  if (m.status === "REGULATED") statusColor = "#5ae09a";
+  else if (m.status === "OVERHEAT" || m.status === "SHATTERED") statusColor = "#ff6b57";
+  else if (m.status === "MISMATCH") statusColor = "#ffae52";
+  else if (m.status === "COLD") statusColor = "#5cd2ff";
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = m.isActive ? currentColor.hex : "rgba(194, 179, 156, 0.55)";
+  ctx.font = `700 ${Math.max(11, Math.min(13, w * 0.085))}px monospace`;
+  ctx.fillText(`${m.temperature}°`, tempX, tempY);
+  ctx.fillStyle = statusColor;
+  ctx.font = "700 8.5px system-ui, sans-serif";
+  ctx.fillText(m.status, tempX, tempY + 12);
+
+  // Target filament color swatch indicator
+  ctx.fillStyle = "rgba(194, 179, 156, 0.85)";
+  ctx.font = "8.5px system-ui, sans-serif";
+  ctx.fillText("TGT", tempX - 9, tempY + 28);
   ctx.beginPath();
-  ctx.moveTo(fretStartX, fretY);
-  ctx.lineTo(fretStartX + fretSpan, fretY);
+  ctx.arc(tempX + 10, tempY + 25, 5.5, 0, Math.PI * 2);
+  ctx.fillStyle = targetColor.hex;
+  ctx.fill();
+  ctx.strokeStyle = "#f6eedc";
+  ctx.lineWidth = 1;
   ctx.stroke();
 
-  for (let i = 1; i <= m.maxFret; i++) {
-    const fx = fretStartX + ((i - 1) / (m.maxFret - 1)) * fretSpan;
-    const isLit = i <= m.fret && m.isActive;
-    ctx.beginPath();
-    ctx.arc(fx, fretY, isLit ? 4 : 2.8, 0, Math.PI * 2);
-    ctx.fillStyle = isLit ? m.accentHex : "rgba(255, 255, 255, 0.18)";
-    ctx.fill();
+  // Safe temperature range bar (60° to 460°)
+  const barX = x + 12;
+  const barW = w - 24;
+  const tempBarY = y + h * 0.63;
+  const mapTemp = (val) => Math.max(0, Math.min(1, (val - 60) / 400));
+
+  ctx.fillStyle = "rgba(12, 8, 16, 0.85)";
+  ctx.fillRect(barX, tempBarY, barW, 7);
+
+  // Safe zone highlight
+  const minPos = mapTemp(m.targetTempMin) * barW;
+  const maxPos = mapTemp(m.targetTempMax) * barW;
+  ctx.fillStyle = "rgba(90, 224, 154, 0.45)";
+  ctx.fillRect(barX + minPos, tempBarY, Math.max(4, maxPos - minPos), 7);
+
+  // Current temp needle
+  const curPos = mapTemp(m.kilnTemp) * barW;
+  ctx.fillStyle = m.status === "OVERHEAT" ? "#ff6b57" : "#f6eedc";
+  ctx.fillRect(barX + curPos - 1.5, tempBarY - 2, 3, 11);
+
+  // Core health bar
+  const hpBarY = tempBarY + 12;
+  ctx.fillStyle = "rgba(12, 8, 16, 0.85)";
+  ctx.fillRect(barX, hpBarY, barW, 5);
+  const hpRatio = Math.max(0, m.coreHealth / 100);
+  ctx.fillStyle = hpRatio > 0.5 ? "#5ae09a" : hpRatio > 0.25 ? "#ffae52" : "#ff6b57";
+  ctx.fillRect(barX, hpBarY, barW * hpRatio, 5);
+
+  // Regulation progress sliver along the bottom edge of the chassis
+  if (m.regulationProgress > 0 && m.status === "REGULATED") {
+    ctx.fillStyle = "#5ae09a";
+    ctx.fillRect(x + 6, y + 2, (w - 12) * m.regulationProgress, 3);
   }
 
-  // Fret adjustment buttons (- / +)
-  const drawBtn = (rect, label) => {
+  // Fret adjustment buttons (- / +) and Color cycle button
+  const drawBtn = (rect, label, borderColor) => {
     ctx.fillStyle = isSelected ? "#3d2820" : "#281a18";
-    ctx.strokeStyle = isSelected ? m.accentHex : "#b8863d";
+    ctx.strokeStyle = borderColor || (isSelected ? currentColor.hex : "#b8863d");
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 5);
@@ -1011,21 +1136,30 @@ function drawPyrometerMachine(m, isHovered, isSelected, t) {
     ctx.stroke();
 
     ctx.fillStyle = "#f6eedc";
-    ctx.font = "bold 14px monospace";
+    ctx.font = label.length > 1 ? "700 9.5px system-ui, sans-serif" : "bold 14px monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(label, rect.x + rect.w * 0.5, rect.y + rect.h * 0.5 + 0.5);
   };
 
   drawBtn(m.controls.minusBtn, "-");
+  drawBtn(m.controls.colorBtn, currentColor.name.toUpperCase(), currentColor.hex);
   drawBtn(m.controls.plusBtn, "+");
 
-  // Fret label between buttons
-  ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = "#f6eedc";
-  ctx.font = "600 11px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(`FRET ${m.fret}/${m.maxFret}`, x + w * 0.5, m.controls.minusBtn.y + m.controls.minusBtn.h * 0.68);
+  // Immediate floating feedback text above machine
+  if (m.feedbackTimer > 0 && m.feedbackText) {
+    const alpha = Math.min(1, m.feedbackTimer * 1.6);
+    const lift = (1.25 - m.feedbackTimer) * 14;
+    ctx.textBaseline = "alphabetic";
+    ctx.textAlign = "center";
+    ctx.font = "700 11px system-ui, sans-serif";
+    ctx.fillStyle = `rgba(0, 0, 0, ${alpha * 0.7})`;
+    ctx.fillText(m.feedbackText, x + w * 0.5 + 1, y - 8 - lift + 1);
+    ctx.fillStyle = m.feedbackColor;
+    ctx.globalAlpha = alpha;
+    ctx.fillText(m.feedbackText, x + w * 0.5, y - 8 - lift);
+    ctx.globalAlpha = 1;
+  }
 
   ctx.restore();
 }
@@ -1080,7 +1214,7 @@ function renderPlayingUI() {
     ctx.fillStyle = "#f6eedc";
     ctx.font = "12px system-ui, sans-serif";
     ctx.fillText(
-      `Selected: ${selected.name}  |  Fret ${selected.fret}/${selected.maxFret}  |  [1-3 / Tab] Select  ·  [A/D or -/+] Fret  ·  [Space] Toggle`,
+      `Score: ${gameState.score}  |  ${selected.name}: ${selected.temperature}° (Safe ${selected.targetTempMin}°–${selected.targetTempMax}°)  |  [A/D or -/+] Temp  ·  [W/S or Color] Filament`,
       w * 0.5,
       barY + barH * 0.5
     );

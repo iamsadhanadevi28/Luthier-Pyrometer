@@ -1075,10 +1075,15 @@ function layoutMachines() {
   const benchH = 54 * propScale;
   const benchTopY = floorY - benchH * 0.45 - 2;
 
-  const machineW = Math.min(198, Math.max(146, w * 0.19));
-  const machineH = Math.min(204, Math.max(162, h * 0.31));
   const count = gameState.machines.length;
-  const centerXs = count === 2 ? [w * 0.34, w * 0.66] : [w * 0.28, w * 0.5, w * 0.72];
+  const machineW = count === 4 ? Math.min(162, Math.max(120, w * 0.165)) : Math.min(198, Math.max(146, w * 0.19));
+  const machineH = count === 4 ? Math.min(190, Math.max(150, h * 0.29)) : Math.min(204, Math.max(162, h * 0.31));
+  const centerXs =
+    count === 4
+      ? [w * 0.18, w * 0.36, w * 0.64, w * 0.82]
+      : count === 2
+        ? [w * 0.34, w * 0.66]
+        : [w * 0.28, w * 0.5, w * 0.72];
 
   for (const m of gameState.machines) {
     const x = centerXs[m.slot] - machineW * 0.5;
@@ -1110,22 +1115,22 @@ function restartLevel() {
 
 function startLevel2() {
   gameState.currentLevel = 2;
-  gameState.levelTitle = "Level 2 — Resonant Forge";
+  gameState.levelTitle = "Level 2 — Split-Lane Resonant Forge";
   gameState.targetCycles = 6;
   gameState.score = 0;
   gameState.cyclesCompleted = 0;
   gameState.ambientCycle.phase = "EXPANSION";
   gameState.ambientCycle.timer = 0;
-  gameState.ambientCycle.duration = 11;
+  gameState.ambientCycle.duration = 9.5;
   gameState.ambientCycle.transition = 1;
   gameState.tutorial.active = false;
   gameState.tutorial.completed = true;
 
-  const make = (id, name, slot, targetColorIndex, currentColorIndex, fret, targetTempMin, targetTempMax, pulsePhase) => {
+  const make = (id, name, lane, slot, targetColorIndex, currentColorIndex, fret, targetTempMin, targetTempMax, pulsePhase) => {
     const color = FILAMENT_COLORS[currentColorIndex];
     const startTemp = 90 + (fret - 1) * 55;
     return {
-      id, name, accentHex: color.hex, accentRgb: color.rgb,
+      id, name, lane, accentHex: color.hex, accentRgb: color.rgb,
       targetColorIndex, currentColorIndex, slot, fret, minFret: 1, maxFret: 7,
       kilnTemp: startTemp, temperature: startTemp, targetTempMin, targetTempMax,
       filamentLevel: fret / 7, coreHealth: 100, regulationProgress: 0,
@@ -1136,12 +1141,14 @@ function startLevel2() {
     };
   };
 
+  // Split-lane Level 2: 2 machines in Left Lane, 2 machines in Right Lane
   gameState.machines = [
-    make("aether-lute", "Aether Lute", 0, 0, 2, 2, 160, 240, 0),
-    make("hearth-viol", "Hearth Viol", 1, 1, 0, 4, 210, 290, 1.4),
-    make("cinder-harp", "Cinder Harp", 2, 2, 3, 5, 250, 330, 2.8),
+    make("aether-lute", "Aether Lute", "LEFT", 0, 0, 2, 2, 165, 225, 0),
+    make("lumen-viol", "Lumen Viol", "LEFT", 1, 3, 1, 4, 215, 275, 1.1),
+    make("ember-lyre", "Ember Lyre", "RIGHT", 2, 1, 0, 3, 200, 260, 2.2),
+    make("cinder-harp", "Cinder Harp", "RIGHT", 3, 2, 3, 5, 255, 315, 3.3),
   ];
-  gameState.selectedMachineId = gameState.machines[1].id;
+  gameState.selectedMachineId = gameState.machines[0].id;
   layoutMachines();
   setScreen(GAME_STATES.PLAYING);
 }
@@ -1483,9 +1490,50 @@ function renderMachines() {
   const propScale = Math.max(0.65, Math.min(1.15, Math.min(w / 1000, h / 650)));
   const benchH = 54 * propScale;
 
-  // Central wooden workbench supporting the middle pyrometer
-  const centerBenchW = Math.min(240, w * 0.24);
-  drawWoodenBench(w * 0.5 - centerBenchW * 0.5, floorY - benchH * 0.45, centerBenchW, benchH);
+  // Central wooden workbench supporting the middle pyrometer (or split-lane divider in Level 2)
+  if (gameState.currentLevel === 2) {
+    // Lane ambient floor glows
+    const leftGlow = ctx.createRadialGradient(w * 0.27, floorY, 10, w * 0.27, floorY, w * 0.24);
+    leftGlow.addColorStop(0, "rgba(92, 210, 255, 0.14)");
+    leftGlow.addColorStop(1, "rgba(92, 210, 255, 0)");
+    ctx.fillStyle = leftGlow;
+    ctx.fillRect(0, floorY - 120, w * 0.5, 160);
+
+    const rightGlow = ctx.createRadialGradient(w * 0.73, floorY, 10, w * 0.73, floorY, w * 0.24);
+    rightGlow.addColorStop(0, "rgba(255, 107, 87, 0.14)");
+    rightGlow.addColorStop(1, "rgba(255, 107, 87, 0)");
+    ctx.fillStyle = rightGlow;
+    ctx.fillRect(w * 0.5, floorY - 120, w * 0.5, 160);
+
+    // Central brass-and-timber divider column
+    ctx.fillStyle = "#2b1d28";
+    ctx.fillRect(w * 0.5 - 6, h * 0.16, 12, floorY - h * 0.16 + 18);
+    ctx.strokeStyle = "#c99746";
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(w * 0.5 - 6, h * 0.16, 12, floorY - h * 0.16 + 18);
+
+    // Extra Level 2 machinery flanking the divider
+    drawFantasyMachinery(w * 0.5 - 48, h * 0.24, propScale * 0.65, t * 1.4);
+    drawFantasyMachinery(w * 0.5 + 48, h * 0.24, propScale * 0.65, -t * 1.4);
+
+    // Twin lane benches
+    const laneBenchW = w * 0.4;
+    drawWoodenBench(w * 0.07, floorY - benchH * 0.45, laneBenchW, benchH);
+    drawWoodenBench(w * 0.53, floorY - benchH * 0.45, laneBenchW, benchH);
+
+    // Lane header labels
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = "700 11px system-ui, sans-serif";
+    ctx.fillStyle = "rgba(92, 210, 255, 0.88)";
+    ctx.fillText("LEFT LANE · AETHER KILN", w * 0.27, h * 0.22);
+    ctx.fillStyle = "rgba(255, 140, 96, 0.88)";
+    ctx.fillText("RIGHT LANE · CINDER KILN", w * 0.73, h * 0.22);
+    ctx.restore();
+  } else {
+    const centerBenchW = Math.min(240, w * 0.24);
+    drawWoodenBench(w * 0.5 - centerBenchW * 0.5, floorY - benchH * 0.45, centerBenchW, benchH);
+  }
 
   for (const m of gameState.machines) {
     drawPyrometerMachine(

@@ -216,6 +216,15 @@ function bindEvents() {
     if (event.code === "Digit1") selectMachineByIndex(0);
     if (event.code === "Digit2") selectMachineByIndex(1);
     if (event.code === "Digit3") selectMachineByIndex(2);
+    if (event.code === "Digit4") selectMachineByIndex(3);
+    if (event.code === "KeyQ" && gameState.currentLevel === 2) {
+      const leftM = gameState.machines.find((m) => m.lane === "LEFT");
+      if (leftM) gameState.selectedMachineId = leftM.id;
+    }
+    if (event.code === "KeyE" && gameState.currentLevel === 2) {
+      const rightM = gameState.machines.find((m) => m.lane === "RIGHT");
+      if (rightM) gameState.selectedMachineId = rightM.id;
+    }
 
     if (event.code === "Tab") {
       cycleSelectedMachine();
@@ -1602,6 +1611,42 @@ function renderPlayingUI() {
   ctx.fillRect(objBarX, objBarY, objBarW, 5);
   ctx.fillStyle = "#5ae09a";
   ctx.fillRect(objBarX, objBarY, objBarW * Math.min(1, gameState.cyclesCompleted / gameState.targetCycles), 5);
+
+  // Level 2 Dual-Lane independent status HUD badges
+  if (gameState.currentLevel === 2) {
+    const lanes = [
+      { key: "LEFT", label: "LEFT LANE", x: w * 0.27, color: "#5cd2ff" },
+      { key: "RIGHT", label: "RIGHT LANE", x: w * 0.73, color: "#ff8c60" },
+    ];
+    for (const lane of lanes) {
+      const lm = gameState.machines.filter((m) => m.lane === lane.key);
+      if (lm.length === 0) continue;
+      const minHp = Math.round(Math.min(...lm.map((m) => m.coreHealth)));
+      const avgProg = Math.round((lm.reduce((s, m) => s + m.regulationProgress, 0) / lm.length) * 100);
+      const isUnstable = lm.some((m) => m.status === "OVERHEAT" || m.status === "MELTING!");
+      const badgeW = 210;
+      const badgeH = 26;
+      const bx = lane.x - badgeW * 0.5;
+      const by = h * 0.245;
+
+      ctx.fillStyle = isUnstable ? "rgba(68, 18, 22, 0.9)" : "rgba(20, 14, 26, 0.85)";
+      ctx.strokeStyle = isUnstable ? "#ff6b57" : lane.color;
+      ctx.lineWidth = isUnstable ? 1.8 : 1.1;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, badgeW, badgeH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = isUnstable ? "#ff9e8e" : "#f6eedc";
+      ctx.font = "600 10.5px system-ui, sans-serif";
+      const statusText = isUnstable
+        ? `⚠ ${lane.label} UNSTABLE · HP ${minHp}%`
+        : `${lane.label} · HP ${minHp}% · REG ${avgProg}%`;
+      ctx.fillText(statusText, lane.x, by + badgeH * 0.5 + 0.5);
+    }
+  }
 
   // Ambient Temperature Cycle HUD indicator (top-right corner)
   const cycle = gameState.ambientCycle;

@@ -47,6 +47,13 @@ const gameState = {
   draggingFretMachineId: null,
   score: 0,
   cyclesCompleted: 0,
+  // Ambient temperature cycle system (alternates slowly for Level 1)
+  ambientCycle: {
+    phase: "EXPANSION",
+    timer: 0,
+    duration: 14,
+    transition: 1, // 1 = expansion (warm), 0 = contraction (cool)
+  },
   // Level 1 interactive tutorial state
   tutorial: {
     active: true,
@@ -157,6 +164,18 @@ function bindEvents() {
     if (gameState.screen !== GAME_STATES.PLAYING) return;
 
   updateTutorial(dt);
+
+  // Advance ambient temperature cycle (slow 14s phases for Level 1 beginners)
+  const cycle = gameState.ambientCycle;
+  cycle.timer += dt;
+  if (cycle.timer >= cycle.duration) {
+    cycle.timer -= cycle.duration;
+    cycle.phase = cycle.phase === "EXPANSION" ? "CONTRACTION" : "EXPANSION";
+  }
+  const targetTrans = cycle.phase === "EXPANSION" ? 1 : 0;
+  cycle.transition += (targetTrans - cycle.transition) * Math.min(1, dt * 1.4);
+  const ambientDriftRate = cycle.phase === "EXPANSION" ? 6.5 : -5.5;
+
   const tutorialProtectsCore =
     gameState.currentLevel === 1 &&
     gameState.tutorial.active &&
@@ -287,6 +306,18 @@ function update(dt) {
   if (gameState.screen !== GAME_STATES.PLAYING) return;
 
   updateTutorial(dt);
+
+  // Advance ambient temperature cycle (slow 14s phases for Level 1 beginners)
+  const cycle = gameState.ambientCycle;
+  cycle.timer += dt;
+  if (cycle.timer >= cycle.duration) {
+    cycle.timer -= cycle.duration;
+    cycle.phase = cycle.phase === "EXPANSION" ? "CONTRACTION" : "EXPANSION";
+  }
+  const targetTrans = cycle.phase === "EXPANSION" ? 1 : 0;
+  cycle.transition += (targetTrans - cycle.transition) * Math.min(1, dt * 1.4);
+  const ambientDriftRate = cycle.phase === "EXPANSION" ? 6.5 : -5.5;
+
   const tutorialProtectsCore =
     gameState.currentLevel === 1 &&
     gameState.tutorial.active &&
@@ -323,9 +354,9 @@ function update(dt) {
       continue;
     }
 
-    // Temperature drifts gently toward the fret setting + slight ambient kiln heat
+    // Temperature drifts gently toward the fret setting + ambient workshop cycle
     const fretTargetTemp = 90 + (m.fret - 1) * 55;
-    m.kilnTemp += (fretTargetTemp - m.kilnTemp) * 0.9 * dt + 2.2 * dt;
+    m.kilnTemp += (fretTargetTemp - m.kilnTemp) * 0.75 * dt + ambientDriftRate * dt;
     m.kilnTemp = Math.max(60, Math.min(460, m.kilnTemp));
     m.temperature = Math.round(m.kilnTemp);
 
@@ -816,10 +847,14 @@ function drawWorkshopBackdrop(w, h) {
 function drawAtmosphericLighting(w, h, t) {
   const flicker = 0.92 + Math.sin(t * 4.2) * 0.08;
 
-  // Overhead central warm lantern wash
+  // Overhead central lantern wash shifting with ambient Expansion / Contraction cycle
+  const trans = gameState.ambientCycle.transition;
+  const r = Math.round(110 + trans * 145);
+  const g = Math.round(185 + trans * 13);
+  const b = Math.round(255 - trans * 135);
   const wash = ctx.createRadialGradient(w * 0.5, h * 0.18, 12, w * 0.5, h * 0.45, Math.max(w, h) * 0.58);
-  wash.addColorStop(0, `rgba(255, 198, 120, ${0.14 * flicker})`);
-  wash.addColorStop(0.5, "rgba(232, 111, 58, 0.05)");
+  wash.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${0.15 * flicker})`);
+  wash.addColorStop(0.5, `rgba(${r}, ${g}, ${b}, 0.04)`);
   wash.addColorStop(1, "rgba(10, 7, 13, 0)");
   ctx.fillStyle = wash;
   ctx.fillRect(0, 0, w, h);
@@ -1034,6 +1069,18 @@ function handleCanvasClick(mx, my) {
   if (gameState.screen !== GAME_STATES.PLAYING) return;
 
   updateTutorial(dt);
+
+  // Advance ambient temperature cycle (slow 14s phases for Level 1 beginners)
+  const cycle = gameState.ambientCycle;
+  cycle.timer += dt;
+  if (cycle.timer >= cycle.duration) {
+    cycle.timer -= cycle.duration;
+    cycle.phase = cycle.phase === "EXPANSION" ? "CONTRACTION" : "EXPANSION";
+  }
+  const targetTrans = cycle.phase === "EXPANSION" ? 1 : 0;
+  cycle.transition += (targetTrans - cycle.transition) * Math.min(1, dt * 1.4);
+  const ambientDriftRate = cycle.phase === "EXPANSION" ? 6.5 : -5.5;
+
   const tutorialProtectsCore =
     gameState.currentLevel === 1 &&
     gameState.tutorial.active &&
@@ -1096,7 +1143,10 @@ function handleCanvasClick(mx, my) {
 function drawPyrometerMachine(m, isHovered, isSelected, t) {
   const { x, y, w, h } = m.bounds;
   const activeFactor = m.isActive ? 1 : 0.28;
-  const pulse = 0.85 + Math.sin(t * (2.6 + m.fret * 0.4) + m.pulsePhase) * 0.15;
+  const cycleTrans = gameState.ambientCycle.transition;
+  const pulseSpeed = 1.9 + m.fret * 0.35 + cycleTrans * 1.4;
+  const pulseAmp = 0.09 + cycleTrans * 0.11;
+  const pulse = 0.9 - pulseAmp * 0.5 + Math.sin(t * pulseSpeed + m.pulsePhase) * pulseAmp;
 
   ctx.save();
 
@@ -1354,6 +1404,36 @@ function renderPlayingUI() {
   ctx.fillStyle = "rgba(255, 198, 120, 0.85)";
   ctx.font = "10.5px system-ui, sans-serif";
   ctx.fillText("Match each TGT color & keep temperature in the green safe zone", w * 0.5, bannerY + 32);
+
+  // Ambient Temperature Cycle HUD indicator (top-right corner)
+  const cycle = gameState.ambientCycle;
+  const isExpansion = cycle.phase === "EXPANSION";
+  const phaseColor = isExpansion ? "#ffae52" : "#5cd2ff";
+  const hudW = 148;
+  const hudH = 42;
+  const hudX = w - hudW - 14;
+  const hudY = 58;
+  ctx.fillStyle = "rgba(20, 13, 24, 0.86)";
+  ctx.strokeStyle = phaseColor;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(hudX, hudY, hudW, hudH, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = phaseColor;
+  ctx.font = "700 11px system-ui, sans-serif";
+  ctx.fillText(isExpansion ? "▲ EXPANSION" : "▼ CONTRACTION", hudX + hudW * 0.5, hudY + 15);
+
+  const progW = hudW - 22;
+  const progX = hudX + 11;
+  const progY = hudY + 29;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+  ctx.fillRect(progX, progY, progW, 5);
+  ctx.fillStyle = phaseColor;
+  ctx.fillRect(progX, progY, progW * (cycle.timer / cycle.duration), 5);
 
   if (selected) {
     const barW = Math.min(620, w * 0.94);

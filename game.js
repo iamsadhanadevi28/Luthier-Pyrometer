@@ -1783,8 +1783,12 @@ function renderPlayingUI() {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#5ae09a";
-  ctx.font = "700 11px system-ui, sans-serif";
-  ctx.fillText(`OBJECTIVE: ${gameState.cyclesCompleted} / ${gameState.targetCycles}`, objX + objW * 0.5, objY + 15);
+  ctx.font = "700 10.5px system-ui, sans-serif";
+  const objLabel =
+    gameState.currentLevel === 2
+      ? `L: ${gameState.laneCyclesCompleted.LEFT}/${gameState.laneTargetCycles} · R: ${gameState.laneCyclesCompleted.RIGHT}/${gameState.laneTargetCycles}`
+      : `OBJECTIVE: ${gameState.cyclesCompleted} / ${gameState.targetCycles}`;
+  ctx.fillText(objLabel, objX + objW * 0.5, objY + 15);
 
   const objBarW = objW - 22;
   const objBarX = objX + 11;
@@ -1941,17 +1945,21 @@ function renderPlayingUI() {
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
+    const selCur = FILAMENT_COLORS[selected.currentColorIndex];
+    const selTgt = FILAMENT_COLORS[selected.targetColorIndex];
     ctx.fillStyle = "#f6eedc";
     ctx.font = "600 12px system-ui, sans-serif";
     ctx.fillText(
-      `Score: ${gameState.score}  |  Cycles: ${gameState.cyclesCompleted}  |  ${selected.name}: ${selected.temperature}° (Safe ${selected.targetTempMin}°–${selected.targetTempMax}°)  |  Core ${Math.round(selected.coreHealth)}%`,
+      `Score: ${gameState.score}  |  ${selected.name}: ${selected.temperature}° (Safe ${selected.targetTempMin}°–${selected.targetTempMax}°)  |  Core ${Math.round(selected.coreHealth)}%  |  ${selCur.name} → ${selTgt.name}`,
       w * 0.5,
       barY + 17
     );
     ctx.fillStyle = "rgba(194, 179, 156, 0.9)";
     ctx.font = "11px system-ui, sans-serif";
     ctx.fillText(
-      `[Click / 1-3 / Tab] Select  ·  [-/+ or A/D/←/→] Regulate Temp  ·  [Color / W/S/↑/↓] Filament  ·  [Space] Pause  ·  [Esc] Title`,
+      gameState.currentLevel === 2
+        ? `[Q/E] Lanes · [1-4/Tab] Machine · [A/D/←/→] Temp · [W/S/↑/↓] Color · [F] Soothe · [Space] Pause`
+        : `[Click / 1-2 / Tab] Select · [-/+ or A/D/←/→] Temp · [Color / W/S/↑/↓] Filament · [Space] Pause · [Esc] Title`,
       w * 0.5,
       barY + 36
     );

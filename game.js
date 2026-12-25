@@ -60,6 +60,11 @@ const gameState = {
     duration: 13,
     transition: 1, // 1 = expansion (warm), 0 = contraction (cool)
   },
+  // Independent per-lane temperature cycles for Level 2
+  laneCycles: {
+    LEFT: { phase: "EXPANSION", timer: 0, duration: 8.5, transition: 1 },
+    RIGHT: { phase: "CONTRACTION", timer: 2.5, duration: 7.5, transition: 0 },
+  },
   // Level 1 interactive tutorial state
   tutorial: {
     active: true,
@@ -171,7 +176,7 @@ function bindEvents() {
 
   updateTutorial(dt);
 
-  // Advance ambient temperature cycle (slow 14s phases for Level 1 beginners)
+  // Advance ambient temperature cycle (Level 1 single cycle, Level 2 independent lane cycles)
   const cycle = gameState.ambientCycle;
   cycle.timer += dt;
   if (cycle.timer >= cycle.duration) {
@@ -180,6 +185,19 @@ function bindEvents() {
   }
   const targetTrans = cycle.phase === "EXPANSION" ? 1 : 0;
   cycle.transition += (targetTrans - cycle.transition) * Math.min(1, dt * 1.4);
+
+  if (gameState.currentLevel === 2) {
+    for (const laneKey of ["LEFT", "RIGHT"]) {
+      const lc = gameState.laneCycles[laneKey];
+      lc.timer += dt;
+      if (lc.timer >= lc.duration) {
+        lc.timer -= lc.duration;
+        lc.phase = lc.phase === "EXPANSION" ? "CONTRACTION" : "EXPANSION";
+      }
+      const lt = lc.phase === "EXPANSION" ? 1 : 0;
+      lc.transition += (lt - lc.transition) * Math.min(1, dt * 2.0);
+    }
+  }
   const ambientDriftRate = cycle.phase === "EXPANSION" ? 5.5 : -4.8;
 
   const tutorialProtectsCore =
@@ -327,7 +345,7 @@ function update(dt) {
 
   updateTutorial(dt);
 
-  // Advance ambient temperature cycle (slow 14s phases for Level 1 beginners)
+  // Advance ambient temperature cycle (Level 1 single cycle, Level 2 independent lane cycles)
   const cycle = gameState.ambientCycle;
   cycle.timer += dt;
   if (cycle.timer >= cycle.duration) {
@@ -336,6 +354,19 @@ function update(dt) {
   }
   const targetTrans = cycle.phase === "EXPANSION" ? 1 : 0;
   cycle.transition += (targetTrans - cycle.transition) * Math.min(1, dt * 1.4);
+
+  if (gameState.currentLevel === 2) {
+    for (const laneKey of ["LEFT", "RIGHT"]) {
+      const lc = gameState.laneCycles[laneKey];
+      lc.timer += dt;
+      if (lc.timer >= lc.duration) {
+        lc.timer -= lc.duration;
+        lc.phase = lc.phase === "EXPANSION" ? "CONTRACTION" : "EXPANSION";
+      }
+      const lt = lc.phase === "EXPANSION" ? 1 : 0;
+      lc.transition += (lt - lc.transition) * Math.min(1, dt * 2.0);
+    }
+  }
   const ambientDriftRate = cycle.phase === "EXPANSION" ? 5.5 : -4.8;
 
   const tutorialProtectsCore =
@@ -374,9 +405,14 @@ function update(dt) {
       continue;
     }
 
-    // Temperature drifts gently toward the fret setting + ambient workshop cycle
+    // Temperature drifts gently toward the fret setting + ambient (or per-lane in Level 2) cycle
     const fretTargetTemp = 90 + (m.fret - 1) * 55;
-    m.kilnTemp += (fretTargetTemp - m.kilnTemp) * 0.75 * dt + ambientDriftRate * dt;
+    let drift = ambientDriftRate;
+    if (gameState.currentLevel === 2 && m.lane && gameState.laneCycles[m.lane]) {
+      const lc = gameState.laneCycles[m.lane];
+      drift = lc.phase === "EXPANSION" ? 8.2 : -7.2;
+    }
+    m.kilnTemp += (fretTargetTemp - m.kilnTemp) * 0.75 * dt + drift * dt;
     m.kilnTemp = Math.max(60, Math.min(460, m.kilnTemp));
     m.temperature = Math.round(m.kilnTemp);
 
@@ -1181,7 +1217,7 @@ function handleCanvasClick(mx, my) {
 
   updateTutorial(dt);
 
-  // Advance ambient temperature cycle (slow 14s phases for Level 1 beginners)
+  // Advance ambient temperature cycle (Level 1 single cycle, Level 2 independent lane cycles)
   const cycle = gameState.ambientCycle;
   cycle.timer += dt;
   if (cycle.timer >= cycle.duration) {
@@ -1190,6 +1226,19 @@ function handleCanvasClick(mx, my) {
   }
   const targetTrans = cycle.phase === "EXPANSION" ? 1 : 0;
   cycle.transition += (targetTrans - cycle.transition) * Math.min(1, dt * 1.4);
+
+  if (gameState.currentLevel === 2) {
+    for (const laneKey of ["LEFT", "RIGHT"]) {
+      const lc = gameState.laneCycles[laneKey];
+      lc.timer += dt;
+      if (lc.timer >= lc.duration) {
+        lc.timer -= lc.duration;
+        lc.phase = lc.phase === "EXPANSION" ? "CONTRACTION" : "EXPANSION";
+      }
+      const lt = lc.phase === "EXPANSION" ? 1 : 0;
+      lc.transition += (lt - lc.transition) * Math.min(1, dt * 2.0);
+    }
+  }
   const ambientDriftRate = cycle.phase === "EXPANSION" ? 5.5 : -4.8;
 
   const tutorialProtectsCore =
@@ -1641,10 +1690,20 @@ function renderPlayingUI() {
       ctx.textBaseline = "middle";
       ctx.fillStyle = isUnstable ? "#ff9e8e" : "#f6eedc";
       ctx.font = "600 10.5px system-ui, sans-serif";
+      const lc = gameState.laneCycles[lane.key];
+      const isExp = lc.phase === "EXPANSION";
+      const phaseTag = isExp ? "▲ EXP" : "▼ CON";
       const statusText = isUnstable
         ? `⚠ ${lane.label} UNSTABLE · HP ${minHp}%`
-        : `${lane.label} · HP ${minHp}% · REG ${avgProg}%`;
-      ctx.fillText(statusText, lane.x, by + badgeH * 0.5 + 0.5);
+        : `${lane.label} · ${phaseTag} · HP ${minHp}% · ${avgProg}%`;
+      ctx.fillText(statusText, lane.x, by + badgeH * 0.5 - 2);
+
+      // Animated per-lane cycle gauge sliver along bottom of badge
+      const gW = badgeW - 16;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+      ctx.fillRect(bx + 8, by + badgeH - 5, gW, 3);
+      ctx.fillStyle = isExp ? "#ffae52" : "#5cd2ff";
+      ctx.fillRect(bx + 8, by + badgeH - 5, gW * Math.min(1, lc.timer / lc.duration), 3);
     }
   }
 

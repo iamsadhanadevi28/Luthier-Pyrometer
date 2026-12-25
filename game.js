@@ -9,6 +9,7 @@
 const GAME_STATES = Object.freeze({
   TITLE: "TITLE",
   PLAYING: "PLAYING",
+  GAME_OVER: "GAME_OVER",
 });
 
 const FILAMENT_COLORS = [
@@ -47,6 +48,8 @@ const gameState = {
   draggingFretMachineId: null,
   score: 0,
   cyclesCompleted: 0,
+  failedMachineName: "",
+  retryBtn: { x: 0, y: 0, w: 0, h: 0 },
   // Ambient temperature cycle system (alternates slowly for Level 1)
   ambientCycle: {
     phase: "EXPANSION",
@@ -197,6 +200,11 @@ function bindEvents() {
 
     if (event.code === "Escape") {
       setScreen(GAME_STATES.TITLE);
+      return;
+    }
+
+    if (gameState.screen === GAME_STATES.GAME_OVER && (event.code === "KeyR" || event.code === "Enter")) {
+      restartLevel();
       return;
     }
 
@@ -365,15 +373,31 @@ function update(dt) {
     const isCold = m.kilnTemp < m.targetTempMin;
 
     if (isOverheat) {
-      m.status = "OVERHEAT";
-      if (!tutorialProtectsCore) m.coreHealth = Math.max(0, m.coreHealth - 10 * dt);
+      const excess = m.kilnTemp - m.targetTempMax;
+      m.status = excess > 25 ? "MELTING!" : "OVERHEAT";
+      m.isMelting = excess > 25 || m.coreHealth < 50;
+      if (!tutorialProtectsCore) {
+        m.coreHealth = Math.max(0, m.coreHealth - (8 + excess * 0.14) * dt);
+        if (m.coreHealth <= 0) {
+          m.status = "SHATTERED";
+          m.isActive = false;
+          gameState.failedMachineName = m.name;
+          gameState.screen = GAME_STATES.GAME_OVER;
+          return;
+        }
+      }
     } else if (!colorMatches) {
+      m.isMelting = false;
       m.status = "MISMATCH";
       if (!tutorialProtectsCore) m.coreHealth = Math.max(0, m.coreHealth - 3.2 * dt);
     } else if (isCold) {
+      m.isMelting = false;
       m.status = "COLD";
     } else {
+      m.isMelting = false;
       m.status = "REGULATED";
+      // Gentle core recovery while successfully regulated
+      m.coreHealth = Math.min(100, m.coreHealth + 3.5 * dt);
       m.regulationProgress += 0.2 * dt;
       if (m.regulationProgress >= 1) {
         m.regulationProgress = 0;
@@ -1065,7 +1089,25 @@ function layoutMachines() {
 /**
  * Handles mouse click selection, color cycling, and fret button interaction on machines.
  */
+function restartLevel() {
+  initMachines();
+  layoutMachines();
+  gameState.failedMachineName = "";
+  gameState.ambientCycle.phase = "EXPANSION";
+  gameState.ambientCycle.timer = 0;
+  gameState.ambientCycle.transition = 1;
+  gameState.tutorial.active = false;
+  gameState.tutorial.completed = true;
+  setScreen(GAME_STATES.PLAYING);
+}
+
 function handleCanvasClick(mx, my) {
+  if (gameState.screen === GAME_STATES.GAME_OVER) {
+    if (pointInRect(mx, my, gameState.retryBtn)) {
+      restartLevel();
+    }
+    return;
+  }
   if (gameState.screen !== GAME_STATES.PLAYING) return;
 
   updateTutorial(dt);
@@ -1217,6 +1259,34 @@ function drawPyrometerMachine(m, isHovered, isSelected, t) {
   ctx.strokeStyle = `rgba(255, 255, 255, ${0.55 * activeFactor})`;
   ctx.lineWidth = 1;
   ctx.stroke();
+
+  // Glowing cracks when core health drops below 75%
+  if (m.coreHealth < 75) {
+    const severity = 1 - m.coreHealth / 75;
+    ctx.strokeStyle = m.isMelting
+      ? `rgba(255, 92, 62, ${0.65 + Math.sin(t * 10) * 0.3})`
+      : `rgba(255, 224, 160, ${0.4 + severity * 0.5})`;
+    ctx.lineWidth = 1.2 + severity * 0.8;
+    ctx.beginPath();
+    ctx.moveTo(coreX - coreR * 0.1, coreY - coreR * 0.5);
+    ctx.lineTo(coreX + coreR * 0.12, coreY - coreR * 0.08);
+    ctx.lineTo(coreX - coreR * 0.18, coreY + coreR * 0.28);
+    if (m.coreHealth < 40) {
+      ctx.moveTo(coreX + coreR * 0.12, coreY - coreR * 0.08);
+      ctx.lineTo(coreX + coreR * 0.34, coreY + coreR * 0.2);
+    }
+    ctx.stroke();
+  }
+
+  // Pulsing red warning ring when overheating / melting
+  if (m.status === "OVERHEAT" || m.status === "MELTING!") {
+    const warnPulse = 0.5 + Math.sin(t * (m.isMelting ? 12 : 6)) * 0.45;
+    ctx.strokeStyle = `rgba(255, 84, 62, ${warnPulse})`;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(coreX, coreY, coreR + 4, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
   // Vertical colored filament indicator tube
   const filX = x + w * 0.62;
@@ -1608,6 +1678,57 @@ function renderTutorial(w, t) {
 }
 
 /**
+ * Renders the level-failed overlay when a fragile crystal core shatters.
+ */
+function renderGameOverOverlay(w, h) {
+  ctx.save();
+  ctx.fillStyle = "rgba(10, 6, 12, 0.76)";
+  ctx.fillRect(0, 0, w, h);
+
+  const cardW = Math.min(380, w * 0.86);
+  const cardH = 190;
+  const cx = (w - cardW) * 0.5;
+  const cy = (h - cardH) * 0.5;
+
+  ctx.fillStyle = "rgba(28, 16, 22, 0.96)";
+  ctx.strokeStyle = "#ff6b57";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(cx, cy, cardW, cardH, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#ff6b57";
+  ctx.font = "700 22px Georgia, serif";
+  ctx.fillText("Core Shattered", w * 0.5, cy + 44);
+
+  ctx.fillStyle = "#f6eedc";
+  ctx.font = "13px system-ui, sans-serif";
+  ctx.fillText(`${gameState.failedMachineName || "A pyrometer"} overheated and lost its core.`, w * 0.5, cy + 80);
+  ctx.fillStyle = "rgba(194, 179, 156, 0.9)";
+  ctx.font = "12px system-ui, sans-serif";
+  ctx.fillText(`Score: ${gameState.score}  ·  Cycles: ${gameState.cyclesCompleted}`, w * 0.5, cy + 106);
+
+  const btnW = 148;
+  const btnH = 38;
+  const btnX = w * 0.5 - btnW * 0.5;
+  const btnY = cy + 132;
+  gameState.retryBtn = { x: btnX, y: btnY, w: btnW, h: btnH };
+
+  ctx.fillStyle = "#e86f3a";
+  ctx.beginPath();
+  ctx.roundRect(btnX, btnY, btnW, btnH, 8);
+  ctx.fill();
+
+  ctx.fillStyle = "#1a100c";
+  ctx.font = "700 13px system-ui, sans-serif";
+  ctx.fillText("Retry Level", w * 0.5, btnY + btnH * 0.5 + 0.5);
+  ctx.restore();
+}
+
+/**
  * Renders the current frame based on the active game state.
  */
 function render() {
@@ -1617,6 +1738,9 @@ function render() {
     renderMachines();
     renderPlayingUI();
     renderTutorial(gameState.canvasWidth, gameState.elapsedTime);
+  } else if (gameState.screen === GAME_STATES.GAME_OVER) {
+    renderMachines();
+    renderGameOverOverlay(gameState.canvasWidth, gameState.canvasHeight);
   }
 }
 

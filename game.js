@@ -10,6 +10,7 @@ const GAME_STATES = Object.freeze({
   TITLE: "TITLE",
   PLAYING: "PLAYING",
   GAME_OVER: "GAME_OVER",
+  LEVEL_COMPLETE: "LEVEL_COMPLETE",
 });
 
 const FILAMENT_COLORS = [
@@ -48,13 +49,15 @@ const gameState = {
   draggingFretMachineId: null,
   score: 0,
   cyclesCompleted: 0,
+  targetCycles: 4,
   failedMachineName: "",
   retryBtn: { x: 0, y: 0, w: 0, h: 0 },
-  // Ambient temperature cycle system (alternates slowly for Level 1)
+  continueBtn: { x: 0, y: 0, w: 0, h: 0 },
+  // Ambient temperature cycle system (balanced medium-difficulty intro)
   ambientCycle: {
     phase: "EXPANSION",
     timer: 0,
-    duration: 14,
+    duration: 13,
     transition: 1, // 1 = expansion (warm), 0 = contraction (cool)
   },
   // Level 1 interactive tutorial state
@@ -177,7 +180,7 @@ function bindEvents() {
   }
   const targetTrans = cycle.phase === "EXPANSION" ? 1 : 0;
   cycle.transition += (targetTrans - cycle.transition) * Math.min(1, dt * 1.4);
-  const ambientDriftRate = cycle.phase === "EXPANSION" ? 6.5 : -5.5;
+  const ambientDriftRate = cycle.phase === "EXPANSION" ? 5.5 : -4.8;
 
   const tutorialProtectsCore =
     gameState.currentLevel === 1 &&
@@ -324,7 +327,7 @@ function update(dt) {
   }
   const targetTrans = cycle.phase === "EXPANSION" ? 1 : 0;
   cycle.transition += (targetTrans - cycle.transition) * Math.min(1, dt * 1.4);
-  const ambientDriftRate = cycle.phase === "EXPANSION" ? 6.5 : -5.5;
+  const ambientDriftRate = cycle.phase === "EXPANSION" ? 5.5 : -4.8;
 
   const tutorialProtectsCore =
     gameState.currentLevel === 1 &&
@@ -404,6 +407,10 @@ function update(dt) {
         m.coreHealth = Math.min(100, m.coreHealth + 10);
         gameState.score += 100;
         gameState.cyclesCompleted += 1;
+        if (gameState.cyclesCompleted >= gameState.targetCycles) {
+          gameState.screen = GAME_STATES.LEVEL_COMPLETE;
+          return;
+        }
         assignNewTarget(m);
         setMachineFeedback(m, "REGULATED! +100", "#5ae09a");
       }
@@ -1101,10 +1108,56 @@ function restartLevel() {
   setScreen(GAME_STATES.PLAYING);
 }
 
+function startLevel2() {
+  gameState.currentLevel = 2;
+  gameState.levelTitle = "Level 2 — Resonant Forge";
+  gameState.targetCycles = 6;
+  gameState.score = 0;
+  gameState.cyclesCompleted = 0;
+  gameState.ambientCycle.phase = "EXPANSION";
+  gameState.ambientCycle.timer = 0;
+  gameState.ambientCycle.duration = 11;
+  gameState.ambientCycle.transition = 1;
+  gameState.tutorial.active = false;
+  gameState.tutorial.completed = true;
+
+  const make = (id, name, slot, targetColorIndex, currentColorIndex, fret, targetTempMin, targetTempMax, pulsePhase) => {
+    const color = FILAMENT_COLORS[currentColorIndex];
+    const startTemp = 90 + (fret - 1) * 55;
+    return {
+      id, name, accentHex: color.hex, accentRgb: color.rgb,
+      targetColorIndex, currentColorIndex, slot, fret, minFret: 1, maxFret: 7,
+      kilnTemp: startTemp, temperature: startTemp, targetTempMin, targetTempMax,
+      filamentLevel: fret / 7, coreHealth: 100, regulationProgress: 0,
+      status: "MISMATCH", isMelting: false, feedbackText: "", feedbackColor: "#f6eedc",
+      feedbackTimer: 0, isActive: true, pulsePhase,
+      bounds: { x: 0, y: 0, w: 0, h: 0 },
+      controls: { minusBtn: { x: 0, y: 0, w: 0, h: 0 }, plusBtn: { x: 0, y: 0, w: 0, h: 0 }, colorBtn: { x: 0, y: 0, w: 0, h: 0 } },
+    };
+  };
+
+  gameState.machines = [
+    make("aether-lute", "Aether Lute", 0, 0, 2, 2, 160, 240, 0),
+    make("hearth-viol", "Hearth Viol", 1, 1, 0, 4, 210, 290, 1.4),
+    make("cinder-harp", "Cinder Harp", 2, 2, 3, 5, 250, 330, 2.8),
+  ];
+  gameState.selectedMachineId = gameState.machines[1].id;
+  layoutMachines();
+  setScreen(GAME_STATES.PLAYING);
+}
+
 function handleCanvasClick(mx, my) {
   if (gameState.screen === GAME_STATES.GAME_OVER) {
     if (pointInRect(mx, my, gameState.retryBtn)) {
       restartLevel();
+    }
+    return;
+  }
+  if (gameState.screen === GAME_STATES.LEVEL_COMPLETE) {
+    if (pointInRect(mx, my, gameState.retryBtn)) {
+      restartLevel();
+    } else if (pointInRect(mx, my, gameState.continueBtn)) {
+      startLevel2();
     }
     return;
   }
@@ -1121,7 +1174,7 @@ function handleCanvasClick(mx, my) {
   }
   const targetTrans = cycle.phase === "EXPANSION" ? 1 : 0;
   cycle.transition += (targetTrans - cycle.transition) * Math.min(1, dt * 1.4);
-  const ambientDriftRate = cycle.phase === "EXPANSION" ? 6.5 : -5.5;
+  const ambientDriftRate = cycle.phase === "EXPANSION" ? 5.5 : -4.8;
 
   const tutorialProtectsCore =
     gameState.currentLevel === 1 &&
@@ -1475,6 +1528,33 @@ function renderPlayingUI() {
   ctx.font = "10.5px system-ui, sans-serif";
   ctx.fillText("Match each TGT color & keep temperature in the green safe zone", w * 0.5, bannerY + 32);
 
+  // Objective Progress HUD indicator (top-left corner)
+  const objW = 156;
+  const objH = 42;
+  const objX = 14;
+  const objY = 58;
+  ctx.fillStyle = "rgba(20, 13, 24, 0.86)";
+  ctx.strokeStyle = "#5ae09a";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(objX, objY, objW, objH, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#5ae09a";
+  ctx.font = "700 11px system-ui, sans-serif";
+  ctx.fillText(`OBJECTIVE: ${gameState.cyclesCompleted} / ${gameState.targetCycles}`, objX + objW * 0.5, objY + 15);
+
+  const objBarW = objW - 22;
+  const objBarX = objX + 11;
+  const objBarY = objY + 29;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+  ctx.fillRect(objBarX, objBarY, objBarW, 5);
+  ctx.fillStyle = "#5ae09a";
+  ctx.fillRect(objBarX, objBarY, objBarW * Math.min(1, gameState.cyclesCompleted / gameState.targetCycles), 5);
+
   // Ambient Temperature Cycle HUD indicator (top-right corner)
   const cycle = gameState.ambientCycle;
   const isExpansion = cycle.phase === "EXPANSION";
@@ -1729,6 +1809,70 @@ function renderGameOverOverlay(w, h) {
 }
 
 /**
+ * Renders the victory overlay when all required targets are regulated.
+ */
+function renderVictoryOverlay(w, h) {
+  ctx.save();
+  ctx.fillStyle = "rgba(10, 12, 16, 0.72)";
+  ctx.fillRect(0, 0, w, h);
+
+  const cardW = Math.min(420, w * 0.88);
+  const cardH = 200;
+  const cx = (w - cardW) * 0.5;
+  const cy = (h - cardH) * 0.5;
+
+  ctx.fillStyle = "rgba(20, 26, 26, 0.96)";
+  ctx.strokeStyle = "#5ae09a";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(cx, cy, cardW, cardH, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#5ae09a";
+  ctx.font = "700 22px Georgia, serif";
+  ctx.fillText(`Level ${gameState.currentLevel} Complete!`, w * 0.5, cy + 44);
+
+  ctx.fillStyle = "#f6eedc";
+  ctx.font = "13px system-ui, sans-serif";
+  ctx.fillText(`All ${gameState.targetCycles} acoustic cycles regulated safely.`, w * 0.5, cy + 80);
+  ctx.fillStyle = "rgba(255, 204, 120, 0.92)";
+  ctx.font = "600 13px system-ui, sans-serif";
+  ctx.fillText(`Score: ${gameState.score}`, w * 0.5, cy + 106);
+
+  const btnW = 148;
+  const btnH = 38;
+  const gap = 16;
+  const restartX = w * 0.5 - btnW - gap * 0.5;
+  const contX = w * 0.5 + gap * 0.5;
+  const btnY = cy + 136;
+
+  gameState.retryBtn = { x: restartX, y: btnY, w: btnW, h: btnH };
+  gameState.continueBtn = { x: contX, y: btnY, w: btnW, h: btnH };
+
+  ctx.fillStyle = "#3a2520";
+  ctx.strokeStyle = "#c99746";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.roundRect(restartX, btnY, btnW, btnH, 8);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#f6eedc";
+  ctx.font = "700 12.5px system-ui, sans-serif";
+  ctx.fillText("Restart Level", restartX + btnW * 0.5, btnY + btnH * 0.5 + 0.5);
+
+  ctx.fillStyle = "#5ae09a";
+  ctx.beginPath();
+  ctx.roundRect(contX, btnY, btnW, btnH, 8);
+  ctx.fill();
+  ctx.fillStyle = "#102018";
+  ctx.fillText("Continue to Level 2", contX + btnW * 0.5, btnY + btnH * 0.5 + 0.5);
+  ctx.restore();
+}
+
+/**
  * Renders the current frame based on the active game state.
  */
 function render() {
@@ -1741,6 +1885,9 @@ function render() {
   } else if (gameState.screen === GAME_STATES.GAME_OVER) {
     renderMachines();
     renderGameOverOverlay(gameState.canvasWidth, gameState.canvasHeight);
+  } else if (gameState.screen === GAME_STATES.LEVEL_COMPLETE) {
+    renderMachines();
+    renderVictoryOverlay(gameState.canvasWidth, gameState.canvasHeight);
   }
 }
 

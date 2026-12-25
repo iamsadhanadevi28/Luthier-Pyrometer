@@ -30,6 +30,10 @@ const gameState = {
   },
   // Ambient background embers for initial visual feel
   embers: [],
+  // Interactive soundboard-fret pyrometer machines
+  machines: [],
+  selectedMachineId: null,
+  hoveredMachineId: null,
 };
 
 // DOM references
@@ -53,6 +57,7 @@ function resizeCanvas() {
   canvas.height = Math.floor(gameState.canvasHeight * gameState.dpr);
 
   ctx.setTransform(gameState.dpr, 0, 0, gameState.dpr, 0, 0);
+  layoutMachines();
 }
 
 /**
@@ -90,8 +95,32 @@ function bindEvents() {
   window.addEventListener("keydown", (event) => {
     gameState.input.keys.add(event.code);
 
-    if (event.code === "Escape" && gameState.screen === GAME_STATES.PLAYING) {
+    if (gameState.screen !== GAME_STATES.PLAYING) return;
+
+    if (event.code === "Escape") {
       setScreen(GAME_STATES.TITLE);
+      return;
+    }
+
+    if (event.code === "Digit1") selectMachineByIndex(0);
+    if (event.code === "Digit2") selectMachineByIndex(1);
+    if (event.code === "Digit3") selectMachineByIndex(2);
+
+    if (event.code === "Tab") {
+      event.preventDefault();
+      cycleSelectedMachine();
+    }
+
+    const selected = getSelectedMachine();
+    if (!selected) return;
+
+    if (event.code === "ArrowLeft" || event.code === "KeyA") {
+      adjustMachineFret(selected, -1);
+    } else if (event.code === "ArrowRight" || event.code === "KeyD") {
+      adjustMachineFret(selected, 1);
+    } else if (event.code === "Space" || event.code === "Enter") {
+      event.preventDefault();
+      selected.isActive = !selected.isActive;
     }
   });
 
@@ -104,10 +133,23 @@ function bindEvents() {
     gameState.input.mouse.x = event.clientX - rect.left;
     gameState.input.mouse.y = event.clientY - rect.top;
     gameState.input.mouse.inside = true;
+
+    if (gameState.screen === GAME_STATES.PLAYING) {
+      let hovered = null;
+      for (const m of gameState.machines) {
+        if (pointInRect(gameState.input.mouse.x, gameState.input.mouse.y, m.bounds)) {
+          hovered = m.id;
+          break;
+        }
+      }
+      gameState.hoveredMachineId = hovered;
+    }
   });
 
-  canvas.addEventListener("mousedown", () => {
+  canvas.addEventListener("mousedown", (event) => {
     gameState.input.mouse.isDown = true;
+    const rect = canvas.getBoundingClientRect();
+    handleCanvasClick(event.clientX - rect.left, event.clientY - rect.top);
   });
 
   window.addEventListener("mouseup", () => {
@@ -671,34 +713,386 @@ function renderBackground() {
 }
 
 /**
- * Draws the placeholder active game screen (no complete gameplay yet).
+ * Seeds the three distinct Soundboard-Fret Pyrometer machines.
  */
-function renderPlayingPlaceholder() {
-  const { canvasWidth: w, canvasHeight: h, input, elapsedTime } = gameState;
-  const pulse = 0.8 + Math.sin(elapsedTime * 3) * 0.2;
+function initMachines() {
+  gameState.machines = [
+    {
+      id: "aether-lute",
+      name: "Aether Lute",
+      accentHex: "#5cd2ff",
+      accentRgb: "92, 210, 255",
+      slot: 0,
+      fret: 2,
+      minFret: 1,
+      maxFret: 7,
+      temperature: 140,
+      filamentLevel: 2 / 7,
+      coreStability: 1,
+      isActive: true,
+      pulsePhase: 0,
+      bounds: { x: 0, y: 0, w: 0, h: 0 },
+      controls: {
+        minusBtn: { x: 0, y: 0, w: 0, h: 0 },
+        plusBtn: { x: 0, y: 0, w: 0, h: 0 },
+      },
+    },
+    {
+      id: "hearth-viol",
+      name: "Hearth Viol",
+      accentHex: "#ffae52",
+      accentRgb: "255, 174, 82",
+      slot: 1,
+      fret: 4,
+      minFret: 1,
+      maxFret: 7,
+      temperature: 280,
+      filamentLevel: 4 / 7,
+      coreStability: 1,
+      isActive: true,
+      pulsePhase: 1.4,
+      bounds: { x: 0, y: 0, w: 0, h: 0 },
+      controls: {
+        minusBtn: { x: 0, y: 0, w: 0, h: 0 },
+        plusBtn: { x: 0, y: 0, w: 0, h: 0 },
+      },
+    },
+    {
+      id: "cinder-harp",
+      name: "Cinder Harp",
+      accentHex: "#ff6b57",
+      accentRgb: "255, 107, 87",
+      slot: 2,
+      fret: 3,
+      minFret: 1,
+      maxFret: 7,
+      temperature: 210,
+      filamentLevel: 3 / 7,
+      coreStability: 1,
+      isActive: false,
+      pulsePhase: 2.8,
+      bounds: { x: 0, y: 0, w: 0, h: 0 },
+      controls: {
+        minusBtn: { x: 0, y: 0, w: 0, h: 0 },
+        plusBtn: { x: 0, y: 0, w: 0, h: 0 },
+      },
+    },
+  ];
+  gameState.selectedMachineId = gameState.machines[1].id;
+}
+
+/**
+ * Simple AABB point-in-rectangle collision helper.
+ */
+function pointInRect(px, py, rect) {
+  return px >= rect.x && px <= rect.x + rect.w && py >= rect.y && py <= rect.y + rect.h;
+}
+
+function getSelectedMachine() {
+  return gameState.machines.find((m) => m.id === gameState.selectedMachineId) || null;
+}
+
+function selectMachineByIndex(index) {
+  const machine = gameState.machines[index];
+  if (machine) gameState.selectedMachineId = machine.id;
+}
+
+function cycleSelectedMachine() {
+  if (gameState.machines.length === 0) return;
+  const idx = gameState.machines.findIndex((m) => m.id === gameState.selectedMachineId);
+  const next = (idx + 1) % gameState.machines.length;
+  gameState.selectedMachineId = gameState.machines[next].id;
+}
+
+/**
+ * Updates a machine's fret level and simple static temperature display.
+ */
+function adjustMachineFret(machine, delta) {
+  const next = Math.max(machine.minFret, Math.min(machine.maxFret, machine.fret + delta));
+  machine.fret = next;
+  machine.filamentLevel = next / machine.maxFret;
+  machine.temperature = 60 + next * 55;
+}
+
+/**
+ * Computes responsive collision bounds and control hitboxes for all machines.
+ */
+function layoutMachines() {
+  const { canvasWidth: w, canvasHeight: h } = gameState;
+  const floorY = h * 0.74;
+  const propScale = Math.max(0.65, Math.min(1.15, Math.min(w / 1000, h / 650)));
+  const benchH = 54 * propScale;
+  const benchTopY = floorY - benchH * 0.45 - 2;
+
+  const machineW = Math.min(168, Math.max(122, w * 0.165));
+  const machineH = Math.min(164, Math.max(126, h * 0.25));
+  const centerXs = [w * 0.29, w * 0.5, w * 0.71];
+
+  for (const m of gameState.machines) {
+    const x = centerXs[m.slot] - machineW * 0.5;
+    const y = benchTopY - machineH + 2;
+    m.bounds = { x, y, w: machineW, h: machineH };
+
+    const btnSize = Math.max(20, Math.min(26, machineW * 0.17));
+    const btnY = y + machineH - btnSize - 10;
+    m.controls.minusBtn = { x: x + 12, y: btnY, w: btnSize, h: btnSize };
+    m.controls.plusBtn = { x: x + machineW - btnSize - 12, y: btnY, w: btnSize, h: btnSize };
+  }
+}
+
+/**
+ * Handles mouse click selection and fret button interaction on machines.
+ */
+function handleCanvasClick(mx, my) {
+  if (gameState.screen !== GAME_STATES.PLAYING) return;
+
+  for (const m of gameState.machines) {
+    if (pointInRect(mx, my, m.controls.minusBtn)) {
+      gameState.selectedMachineId = m.id;
+      adjustMachineFret(m, -1);
+      return;
+    }
+    if (pointInRect(mx, my, m.controls.plusBtn)) {
+      gameState.selectedMachineId = m.id;
+      adjustMachineFret(m, 1);
+      return;
+    }
+    if (pointInRect(mx, my, m.bounds)) {
+      if (gameState.selectedMachineId === m.id) {
+        m.isActive = !m.isActive;
+      } else {
+        gameState.selectedMachineId = m.id;
+      }
+      return;
+    }
+  }
+}
+
+/**
+ * Draws a single Soundboard-Fret Pyrometer machine.
+ */
+function drawPyrometerMachine(m, isHovered, isSelected, t) {
+  const { x, y, w, h } = m.bounds;
+  const activeFactor = m.isActive ? 1 : 0.28;
+  const pulse = 0.85 + Math.sin(t * (2.6 + m.fret * 0.4) + m.pulsePhase) * 0.15;
 
   ctx.save();
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#f6eedc";
-  ctx.font = "600 24px Georgia, serif";
-  ctx.fillText("Soundboard-Fret Pyrometer", w * 0.5, h * 0.46);
 
-  ctx.fillStyle = `rgba(255, 174, 82, ${pulse})`;
-  ctx.font = "15px system-ui, sans-serif";
-  ctx.fillText("Game loop active — ready for gameplay systems", w * 0.5, h * 0.52);
-
-  if (input.keys.size > 0) {
-    const activeKeys = Array.from(input.keys).join(", ");
-    ctx.fillStyle = "rgba(194, 179, 156, 0.85)";
-    ctx.font = "13px monospace";
-    ctx.fillText(`Keys: ${activeKeys}`, w * 0.5, h * 0.58);
+  // Selection / hover highlight halo
+  if (isSelected || isHovered) {
+    ctx.strokeStyle = isSelected ? m.accentHex : "rgba(246, 238, 220, 0.5)";
+    ctx.lineWidth = isSelected ? 3 : 2;
+    ctx.shadowColor = isSelected ? m.accentHex : "rgba(255, 255, 255, 0.25)";
+    ctx.shadowBlur = isSelected ? 16 : 8;
+    ctx.beginPath();
+    ctx.roundRect(x - 4, y - 4, w + 8, h + 8, 12);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
   }
 
-  if (input.mouse.inside) {
+  // Machine chassis (dark lacquered wood + brass frame)
+  const bodyGrad = ctx.createLinearGradient(x, y, x, y + h);
+  bodyGrad.addColorStop(0, "#3b241d");
+  bodyGrad.addColorStop(0.55, "#26171a");
+  bodyGrad.addColorStop(1, "#180f14");
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 9);
+  ctx.fill();
+
+  ctx.strokeStyle = isSelected ? "#f6eedc" : "#b8863d";
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  // Top header plate / machine name
+  ctx.fillStyle = "#f6eedc";
+  ctx.font = `600 ${Math.max(10, Math.min(12, w * 0.08))}px Georgia, serif`;
+  ctx.textAlign = "center";
+  ctx.fillText(m.name, x + w * 0.5, y + 18);
+
+  // Fragile crystal core inside glass dome
+  const coreX = x + w * 0.34;
+  const coreY = y + h * 0.44;
+  const coreR = Math.min(22, w * 0.14);
+
+  const domeGlow = ctx.createRadialGradient(coreX, coreY, 2, coreX, coreY, coreR * 1.5);
+  domeGlow.addColorStop(0, `rgba(${m.accentRgb}, ${0.55 * activeFactor * pulse})`);
+  domeGlow.addColorStop(1, `rgba(${m.accentRgb}, 0)`);
+  ctx.fillStyle = domeGlow;
+  ctx.beginPath();
+  ctx.arc(coreX, coreY, coreR * 1.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Glass enclosure ring
+  ctx.fillStyle = "rgba(18, 14, 24, 0.8)";
+  ctx.beginPath();
+  ctx.arc(coreX, coreY, coreR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(218, 232, 245, 0.35)";
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  // Diamond crystal core
+  ctx.fillStyle = `rgba(${m.accentRgb}, ${0.9 * activeFactor})`;
+  ctx.beginPath();
+  ctx.moveTo(coreX, coreY - coreR * 0.65);
+  ctx.lineTo(coreX + coreR * 0.46, coreY);
+  ctx.lineTo(coreX, coreY + coreR * 0.65);
+  ctx.lineTo(coreX - coreR * 0.46, coreY);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = `rgba(255, 255, 255, ${0.55 * activeFactor})`;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Vertical colored filament indicator tube
+  const filX = x + w * 0.62;
+  const filY = y + 28;
+  const filW = 12;
+  const filH = h * 0.38;
+
+  ctx.fillStyle = "#120c14";
+  ctx.beginPath();
+  ctx.roundRect(filX, filY, filW, filH, 6);
+  ctx.fill();
+
+  const fillH = filH * m.filamentLevel * activeFactor;
+  ctx.fillStyle = `rgba(${m.accentRgb}, ${0.92 * pulse})`;
+  ctx.beginPath();
+  ctx.roundRect(filX + 2, filY + filH - fillH + 2, filW - 4, Math.max(0, fillH - 4), 4);
+  ctx.fill();
+
+  ctx.strokeStyle = "#c99746";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(filX, filY, filW, filH, 6);
+  ctx.stroke();
+
+  // Temperature readout box
+  const tempX = x + w * 0.78;
+  const tempY = y + h * 0.44;
+  ctx.textAlign = "center";
+  ctx.fillStyle = m.isActive ? m.accentHex : "rgba(194, 179, 156, 0.55)";
+  ctx.font = `700 ${Math.max(11, Math.min(13, w * 0.088))}px monospace`;
+  ctx.fillText(`${m.isActive ? m.temperature : "--"}°`, tempX, tempY + 2);
+  ctx.fillStyle = "rgba(194, 179, 156, 0.75)";
+  ctx.font = "9px system-ui, sans-serif";
+  ctx.fillText(m.isActive ? "ACTIVE" : "IDLE", tempX, tempY + 15);
+
+  // Fretboard indicator dots
+  const fretY = y + h * 0.72;
+  const fretStartX = x + 16;
+  const fretSpan = w - 32;
+  ctx.strokeStyle = "rgba(201, 151, 70, 0.45)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(fretStartX, fretY);
+  ctx.lineTo(fretStartX + fretSpan, fretY);
+  ctx.stroke();
+
+  for (let i = 1; i <= m.maxFret; i++) {
+    const fx = fretStartX + ((i - 1) / (m.maxFret - 1)) * fretSpan;
+    const isLit = i <= m.fret && m.isActive;
     ctx.beginPath();
-    ctx.arc(input.mouse.x, input.mouse.y, input.mouse.isDown ? 14 : 9, 0, Math.PI * 2);
-    ctx.strokeStyle = input.mouse.isDown ? "#ffae52" : "rgba(246, 238, 220, 0.6)";
-    ctx.lineWidth = 2;
+    ctx.arc(fx, fretY, isLit ? 4 : 2.8, 0, Math.PI * 2);
+    ctx.fillStyle = isLit ? m.accentHex : "rgba(255, 255, 255, 0.18)";
+    ctx.fill();
+  }
+
+  // Fret adjustment buttons (- / +)
+  const drawBtn = (rect, label) => {
+    ctx.fillStyle = isSelected ? "#3d2820" : "#281a18";
+    ctx.strokeStyle = isSelected ? m.accentHex : "#b8863d";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#f6eedc";
+    ctx.font = "bold 14px monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, rect.x + rect.w * 0.5, rect.y + rect.h * 0.5 + 0.5);
+  };
+
+  drawBtn(m.controls.minusBtn, "-");
+  drawBtn(m.controls.plusBtn, "+");
+
+  // Fret label between buttons
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#f6eedc";
+  ctx.font = "600 11px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(`FRET ${m.fret}/${m.maxFret}`, x + w * 0.5, m.controls.minusBtn.y + m.controls.minusBtn.h * 0.68);
+
+  ctx.restore();
+}
+
+/**
+ * Draws the central workbench and all pyrometer machines.
+ */
+function renderMachines() {
+  const { canvasWidth: w, canvasHeight: h, elapsedTime: t } = gameState;
+  const floorY = h * 0.74;
+  const propScale = Math.max(0.65, Math.min(1.15, Math.min(w / 1000, h / 650)));
+  const benchH = 54 * propScale;
+
+  // Central wooden workbench supporting the middle pyrometer
+  const centerBenchW = Math.min(240, w * 0.24);
+  drawWoodenBench(w * 0.5 - centerBenchW * 0.5, floorY - benchH * 0.45, centerBenchW, benchH);
+
+  for (const m of gameState.machines) {
+    drawPyrometerMachine(
+      m,
+      m.id === gameState.hoveredMachineId,
+      m.id === gameState.selectedMachineId,
+      t
+    );
+  }
+}
+
+/**
+ * Draws the interactive cursor reticle and selected-machine status readout.
+ */
+function renderPlayingUI() {
+  const { canvasWidth: w, canvasHeight: h, input } = gameState;
+  const selected = getSelectedMachine();
+
+  ctx.save();
+  if (selected) {
+    const barW = Math.min(520, w * 0.9);
+    const barH = 38;
+    const barX = (w - barW) * 0.5;
+    const barY = h - barH - 16;
+
+    ctx.fillStyle = "rgba(20, 13, 24, 0.86)";
+    ctx.strokeStyle = "rgba(201, 151, 70, 0.55)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, barH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#f6eedc";
+    ctx.font = "12px system-ui, sans-serif";
+    ctx.fillText(
+      `Selected: ${selected.name}  |  Fret ${selected.fret}/${selected.maxFret}  |  [1-3 / Tab] Select  ·  [A/D or -/+] Fret  ·  [Space] Toggle`,
+      w * 0.5,
+      barY + barH * 0.5
+    );
+  }
+
+  // Interactive arcane cursor reticle
+  if (input.mouse.inside) {
+    const r = input.mouse.isDown ? 13 : 9;
+    ctx.beginPath();
+    ctx.arc(input.mouse.x, input.mouse.y, r, 0, Math.PI * 2);
+    ctx.strokeStyle = gameState.hoveredMachineId ? "#ffae52" : "rgba(246, 238, 220, 0.7)";
+    ctx.lineWidth = 1.8;
     ctx.stroke();
   }
   ctx.restore();
@@ -711,7 +1105,8 @@ function render() {
   renderBackground();
 
   if (gameState.screen === GAME_STATES.PLAYING) {
-    renderPlayingPlaceholder();
+    renderMachines();
+    renderPlayingUI();
   }
 }
 
@@ -736,6 +1131,7 @@ function gameLoop(timestamp) {
  * Initializes the application.
  */
 function init() {
+  initMachines();
   resizeCanvas();
   initEmbers();
   bindEvents();

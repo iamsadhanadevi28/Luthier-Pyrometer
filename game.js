@@ -65,6 +65,11 @@ const gameState = {
     LEFT: { phase: "EXPANSION", timer: 0, duration: 8.5, transition: 1 },
     RIGHT: { phase: "CONTRACTION", timer: 2.5, duration: 7.5, transition: 0 },
   },
+  // Level 2 dissonant string tension obstacles (one per lane)
+  dissonantStrings: {
+    LEFT: { lane: "LEFT", tension: 0.25, rate: 0.052, blocked: false, blockTimer: 0, sootheBtn: { x: 0, y: 0, w: 0, h: 0 } },
+    RIGHT: { lane: "RIGHT", tension: 0.4, rate: 0.058, blocked: false, blockTimer: 0, sootheBtn: { x: 0, y: 0, w: 0, h: 0 } },
+  },
   // Level 1 interactive tutorial state
   tutorial: {
     active: true,
@@ -196,6 +201,25 @@ function bindEvents() {
       }
       const lt = lc.phase === "EXPANSION" ? 1 : 0;
       lc.transition += (lt - lc.transition) * Math.min(1, dt * 2.0);
+
+      // Update dissonant string tension obstacle
+      const ds = gameState.dissonantStrings[laneKey];
+      if (ds.blocked) {
+        ds.blockTimer -= dt;
+        if (ds.blockTimer <= 0) {
+          ds.blocked = false;
+          ds.blockTimer = 0;
+          ds.tension = 0.32;
+          playTone(392, "sine", 0.22, 0.04);
+        }
+      } else {
+        ds.tension = Math.min(1, ds.tension + ds.rate * dt);
+        if (ds.tension >= 1) {
+          ds.blocked = true;
+          ds.blockTimer = 4.2;
+          playTone(138.6, "sawtooth", 0.35, 0.06);
+        }
+      }
     }
   }
   const ambientDriftRate = cycle.phase === "EXPANSION" ? 5.5 : -4.8;
@@ -242,6 +266,10 @@ function bindEvents() {
     if (event.code === "KeyE" && gameState.currentLevel === 2) {
       const rightM = gameState.machines.find((m) => m.lane === "RIGHT");
       if (rightM) gameState.selectedMachineId = rightM.id;
+    }
+    if (event.code === "KeyF" && gameState.currentLevel === 2) {
+      const sel = getSelectedMachine();
+      if (sel && sel.lane) sootheLaneString(sel.lane);
     }
 
     if (event.code === "Tab") {
@@ -323,6 +351,36 @@ function bindEvents() {
 }
 
 /**
+ * Optional lightweight Web Audio API synthesizer for string feedback.
+ */
+let audioCtx = null;
+function playTone(freq, type = "sine", duration = 0.16, gainValue = 0.05) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(gainValue, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  } catch {
+    // Ignore if audio is blocked by browser policy
+  }
+}
+
+function sootheLaneString(laneKey) {
+  const s = gameState.dissonantStrings[laneKey];
+  if (!s || s.blocked) return;
+  s.tension = Math.max(0, s.tension - 0.32);
+  playTone(laneKey === "LEFT" ? 440 : 523.25, "triangle", 0.2, 0.06);
+}
+
+/**
  * Updates simulation state each frame.
  */
 function update(dt) {
@@ -365,6 +423,25 @@ function update(dt) {
       }
       const lt = lc.phase === "EXPANSION" ? 1 : 0;
       lc.transition += (lt - lc.transition) * Math.min(1, dt * 2.0);
+
+      // Update dissonant string tension obstacle
+      const ds = gameState.dissonantStrings[laneKey];
+      if (ds.blocked) {
+        ds.blockTimer -= dt;
+        if (ds.blockTimer <= 0) {
+          ds.blocked = false;
+          ds.blockTimer = 0;
+          ds.tension = 0.32;
+          playTone(392, "sine", 0.22, 0.04);
+        }
+      } else {
+        ds.tension = Math.min(1, ds.tension + ds.rate * dt);
+        if (ds.tension >= 1) {
+          ds.blocked = true;
+          ds.blockTimer = 4.2;
+          playTone(138.6, "sawtooth", 0.35, 0.06);
+        }
+      }
     }
   }
   const ambientDriftRate = cycle.phase === "EXPANSION" ? 5.5 : -4.8;
@@ -1107,6 +1184,10 @@ function adjustMachineFret(machine, delta) {
   machine.filamentLevel = next / machine.maxFret;
   machine.kilnTemp = Math.max(60, Math.min(460, machine.kilnTemp + delta * 18));
   machine.temperature = Math.round(machine.kilnTemp);
+  if (gameState.currentLevel === 2 && machine.lane && gameState.dissonantStrings[machine.lane]) {
+    const ds = gameState.dissonantStrings[machine.lane];
+    if (!ds.blocked) ds.tension = Math.max(0, ds.tension - 0.14);
+  }
   setMachineFeedback(machine, delta > 0 ? "HEAT UP ▲" : "COOL DOWN ▼", delta > 0 ? "#ffae52" : "#5cd2ff");
 }
 
@@ -1237,6 +1318,25 @@ function handleCanvasClick(mx, my) {
       }
       const lt = lc.phase === "EXPANSION" ? 1 : 0;
       lc.transition += (lt - lc.transition) * Math.min(1, dt * 2.0);
+
+      // Update dissonant string tension obstacle
+      const ds = gameState.dissonantStrings[laneKey];
+      if (ds.blocked) {
+        ds.blockTimer -= dt;
+        if (ds.blockTimer <= 0) {
+          ds.blocked = false;
+          ds.blockTimer = 0;
+          ds.tension = 0.32;
+          playTone(392, "sine", 0.22, 0.04);
+        }
+      } else {
+        ds.tension = Math.min(1, ds.tension + ds.rate * dt);
+        if (ds.tension >= 1) {
+          ds.blocked = true;
+          ds.blockTimer = 4.2;
+          playTone(138.6, "sawtooth", 0.35, 0.06);
+        }
+      }
     }
   }
   const ambientDriftRate = cycle.phase === "EXPANSION" ? 5.5 : -4.8;
@@ -1266,6 +1366,22 @@ function handleCanvasClick(mx, my) {
       if (pointInRect(mx, my, gameState.tutorial.skipBtn)) {
         gameState.tutorial.active = false;
         gameState.tutorial.completed = true;
+        return;
+      }
+    }
+
+    // Level 2: check SOOTHE string buttons and blocked lane collision
+    if (gameState.currentLevel === 2) {
+      for (const laneKey of ["LEFT", "RIGHT"]) {
+        const ds = gameState.dissonantStrings[laneKey];
+        if (pointInRect(mx, my, ds.sootheBtn)) {
+          sootheLaneString(laneKey);
+          return;
+        }
+      }
+      if (m.lane && gameState.dissonantStrings[m.lane].blocked && pointInRect(mx, my, m.bounds)) {
+        setMachineFeedback(m, "ROUTE BLOCKED!", "#ff6b57");
+        playTone(110, "sawtooth", 0.15, 0.04);
         return;
       }
     }
@@ -1704,6 +1820,61 @@ function renderPlayingUI() {
       ctx.fillRect(bx + 8, by + badgeH - 5, gW, 3);
       ctx.fillStyle = isExp ? "#ffae52" : "#5cd2ff";
       ctx.fillRect(bx + 8, by + badgeH - 5, gW * Math.min(1, lc.timer / lc.duration), 3);
+
+      // Dissonant string tension meter + SOOTHE button
+      const ds = gameState.dissonantStrings[lane.key];
+      const strY = h * 0.345;
+      const startX = lane.key === "LEFT" ? w * 0.08 : w * 0.54;
+      const endX = lane.key === "LEFT" ? w * 0.46 : w * 0.92;
+      const isCrit = ds.tension > 0.72 || ds.blocked;
+      const vibAmp = ds.blocked ? 10 : 2 + ds.tension * 7;
+      const vib = Math.sin(gameState.elapsedTime * (16 + ds.tension * 26)) * vibAmp;
+
+      ctx.save();
+      ctx.strokeStyle = ds.blocked ? "#ff4d4d" : isCrit ? "#ff884d" : "rgba(246, 224, 178, 0.65)";
+      ctx.lineWidth = ds.blocked ? 3.5 : 1.5 + ds.tension * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(startX, strY);
+      ctx.quadraticCurveTo(lane.x, strY + vib, endX, strY);
+      ctx.stroke();
+
+      // Tension bar & clickable SOOTHE button
+      const tBarW = 112;
+      const tBarH = 18;
+      const tBarX = lane.x - 90;
+      const tBarY = by + badgeH + 6;
+      ctx.fillStyle = "rgba(20, 14, 26, 0.88)";
+      ctx.strokeStyle = isCrit ? "#ff6b57" : "rgba(201, 151, 70, 0.55)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(tBarX, tBarY, tBarW, tBarH, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = ds.blocked ? "#ff4d4d" : isCrit ? "#ffae52" : "#5ae09a";
+      ctx.fillRect(tBarX + 2, tBarY + 2, (tBarW - 4) * (ds.blocked ? 1 : ds.tension), tBarH - 4);
+      ctx.fillStyle = "#f6eedc";
+      ctx.font = "700 9px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(
+        ds.blocked ? `BLOCKED ${ds.blockTimer.toFixed(1)}s` : `TENSION ${Math.round(ds.tension * 100)}%`,
+        tBarX + tBarW * 0.5,
+        tBarY + tBarH * 0.5 + 0.5
+      );
+
+      const sBtnW = 62;
+      const sBtnX = tBarX + tBarW + 6;
+      ds.sootheBtn = { x: sBtnX, y: tBarY, w: sBtnW, h: tBarH };
+      ctx.fillStyle = ds.blocked ? "#3a1e20" : "#2f2a38";
+      ctx.strokeStyle = ds.blocked ? "#ff6b57" : "#c99746";
+      ctx.beginPath();
+      ctx.roundRect(sBtnX, tBarY, sBtnW, tBarH, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = ds.blocked ? "#ff9e8e" : "#f6eedc";
+      ctx.fillText(ds.blocked ? "WAIT" : "SOOTHE [F]", sBtnX + sBtnW * 0.5, tBarY + tBarH * 0.5 + 0.5);
+      ctx.restore();
     }
   }
 

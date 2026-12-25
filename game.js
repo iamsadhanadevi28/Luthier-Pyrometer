@@ -39,6 +39,10 @@ const gameState = {
   },
   // Ambient background embers for initial visual feel
   embers: [],
+  particles: [],
+  screenShake: 0,
+  muted: false,
+  muteBtn: { x: 0, y: 0, w: 0, h: 0 },
   // Interactive soundboard-fret pyrometer machines
   currentLevel: 1,
   levelTitle: "Level 1 — Apprentice Attunement",
@@ -179,7 +183,20 @@ function bindEvents() {
 
     gameState.input.keys.add(event.code);
 
-    if (gameState.screen !== GAME_STATES.PLAYING) return;
+    // Update burst particles & subtle screen shake
+  if (gameState.screenShake > 0) {
+    gameState.screenShake = Math.max(0, gameState.screenShake - dt * 24);
+  }
+  for (let i = gameState.particles.length - 1; i >= 0; i--) {
+    const p = gameState.particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 65 * dt;
+    p.life -= dt;
+    if (p.life <= 0) gameState.particles.splice(i, 1);
+  }
+
+  if (gameState.screen !== GAME_STATES.PLAYING) return;
 
   updateTutorial(dt);
 
@@ -219,6 +236,7 @@ function bindEvents() {
         if (ds.tension >= 1) {
           ds.blocked = true;
           ds.blockTimer = 4.2;
+          gameState.screenShake = 6;
           playTone(138.6, "sawtooth", 0.35, 0.06);
         }
       }
@@ -245,6 +263,10 @@ function bindEvents() {
     }
   }
 
+    if (event.code === "KeyM") {
+      gameState.muted = !gameState.muted;
+      return;
+    }
     if (event.code === "Escape") {
       setScreen(GAME_STATES.TITLE);
       return;
@@ -357,6 +379,7 @@ function bindEvents() {
  */
 let audioCtx = null;
 function playTone(freq, type = "sine", duration = 0.16, gainValue = 0.05) {
+  if (gameState.muted) return;
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === "suspended") audioCtx.resume();
@@ -372,6 +395,23 @@ function playTone(freq, type = "sine", duration = 0.16, gainValue = 0.05) {
     osc.stop(audioCtx.currentTime + duration);
   } catch {
     // Ignore if audio is blocked by browser policy
+  }
+}
+
+function spawnBurst(x, y, color, count = 12) {
+  if (gameState.particles.length > 90) return;
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+    const speed = 40 + Math.random() * 85;
+    gameState.particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 18,
+      life: 0.45 + Math.random() * 0.35,
+      maxLife: 0.8,
+      radius: 2 + Math.random() * 2.5,
+      color,
+    });
   }
 }
 
@@ -399,6 +439,19 @@ function update(dt) {
     }
     if (ember.x < -10) ember.x = canvasWidth + 10;
     if (ember.x > canvasWidth + 10) ember.x = -10;
+  }
+
+  // Update burst particles & subtle screen shake
+  if (gameState.screenShake > 0) {
+    gameState.screenShake = Math.max(0, gameState.screenShake - dt * 24);
+  }
+  for (let i = gameState.particles.length - 1; i >= 0; i--) {
+    const p = gameState.particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 65 * dt;
+    p.life -= dt;
+    if (p.life <= 0) gameState.particles.splice(i, 1);
   }
 
   if (gameState.screen !== GAME_STATES.PLAYING) return;
@@ -441,6 +494,7 @@ function update(dt) {
         if (ds.tension >= 1) {
           ds.blocked = true;
           ds.blockTimer = 4.2;
+          gameState.screenShake = 6;
           playTone(138.6, "sawtooth", 0.35, 0.06);
         }
       }
@@ -1107,8 +1161,11 @@ function cycleMachineColor(machine, delta = 1) {
 
   if (machine.currentColorIndex === machine.targetColorIndex) {
     setMachineFeedback(machine, `${color.name} MATCH!`, "#5ae09a");
+    playTone(587.33, "triangle", 0.22, 0.06);
+    spawnBurst(machine.bounds.x + machine.bounds.w * 0.5, machine.bounds.y + machine.bounds.h * 0.4, color.hex, 12);
   } else {
     setMachineFeedback(machine, `${color.name} (MISMATCH)`, "#ffae52");
+    playTone(293.66, "sine", 0.12, 0.04);
   }
 }
 
@@ -1311,6 +1368,19 @@ function handleCanvasClick(mx, my) {
     }
     return;
   }
+  // Update burst particles & subtle screen shake
+  if (gameState.screenShake > 0) {
+    gameState.screenShake = Math.max(0, gameState.screenShake - dt * 24);
+  }
+  for (let i = gameState.particles.length - 1; i >= 0; i--) {
+    const p = gameState.particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 65 * dt;
+    p.life -= dt;
+    if (p.life <= 0) gameState.particles.splice(i, 1);
+  }
+
   if (gameState.screen !== GAME_STATES.PLAYING) return;
 
   updateTutorial(dt);
@@ -1351,6 +1421,7 @@ function handleCanvasClick(mx, my) {
         if (ds.tension >= 1) {
           ds.blocked = true;
           ds.blockTimer = 4.2;
+          gameState.screenShake = 6;
           playTone(138.6, "sawtooth", 0.35, 0.06);
         }
       }
@@ -1929,6 +2000,23 @@ function renderPlayingUI() {
   ctx.fillStyle = phaseColor;
   ctx.fillRect(progX, progY, progW * (cycle.timer / cycle.duration), 5);
 
+  // Audio Mute / Unmute toggle button (below phase panel)
+  const mBtnW = 86;
+  const mBtnH = 24;
+  const mBtnX = w - mBtnW - 14;
+  const mBtnY = hudY + hudH + 8;
+  gameState.muteBtn = { x: mBtnX, y: mBtnY, w: mBtnW, h: mBtnH };
+  ctx.fillStyle = gameState.muted ? "rgba(58, 28, 30, 0.9)" : "rgba(24, 20, 32, 0.88)";
+  ctx.strokeStyle = gameState.muted ? "#ff6b57" : "rgba(201, 151, 70, 0.65)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(mBtnX, mBtnY, mBtnW, mBtnH, 6);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = gameState.muted ? "#ff9e8e" : "#f6eedc";
+  ctx.font = "700 10px system-ui, sans-serif";
+  ctx.fillText(gameState.muted ? "🔇 MUTED [M]" : "🔊 SFX [M]", mBtnX + mBtnW * 0.5, mBtnY + mBtnH * 0.5 + 0.5);
+
   if (selected) {
     const barW = Math.min(620, w * 0.94);
     const barH = 52;
@@ -2224,10 +2312,26 @@ function renderVictoryOverlay(w, h) {
  * Renders the current frame based on the active game state.
  */
 function render() {
+  ctx.save();
+  if (gameState.screenShake > 0) {
+    const sx = (Math.random() - 0.5) * gameState.screenShake * 1.4;
+    const sy = (Math.random() - 0.5) * gameState.screenShake * 1.4;
+    ctx.translate(sx, sy);
+  }
+
   renderBackground();
 
   if (gameState.screen === GAME_STATES.PLAYING) {
     renderMachines();
+    // Draw lightweight burst particles
+    for (const p of gameState.particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     renderPlayingUI();
     renderTutorial(gameState.canvasWidth, gameState.elapsedTime);
   } else if (gameState.screen === GAME_STATES.GAME_OVER) {
@@ -2237,6 +2341,7 @@ function render() {
     renderMachines();
     renderVictoryOverlay(gameState.canvasWidth, gameState.canvasHeight);
   }
+  ctx.restore();
 }
 
 /**

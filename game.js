@@ -50,6 +50,8 @@ const gameState = {
   score: 0,
   cyclesCompleted: 0,
   targetCycles: 4,
+  laneCyclesCompleted: { LEFT: 0, RIGHT: 0 },
+  laneTargetCycles: 3,
   failedMachineName: "",
   retryBtn: { x: 0, y: 0, w: 0, h: 0 },
   continueBtn: { x: 0, y: 0, w: 0, h: 0 },
@@ -529,7 +531,16 @@ function update(dt) {
         m.coreHealth = Math.min(100, m.coreHealth + 10);
         gameState.score += 100;
         gameState.cyclesCompleted += 1;
-        if (gameState.cyclesCompleted >= gameState.targetCycles) {
+        if (gameState.currentLevel === 2 && m.lane) {
+          gameState.laneCyclesCompleted[m.lane] += 1;
+          const bothDone =
+            gameState.laneCyclesCompleted.LEFT >= gameState.laneTargetCycles &&
+            gameState.laneCyclesCompleted.RIGHT >= gameState.laneTargetCycles;
+          if (bothDone) {
+            gameState.screen = GAME_STATES.LEVEL_COMPLETE;
+            return;
+          }
+        } else if (gameState.cyclesCompleted >= gameState.targetCycles) {
           gameState.screen = GAME_STATES.LEVEL_COMPLETE;
           return;
         }
@@ -1148,6 +1159,9 @@ function initMachines() {
   gameState.selectedMachineId = gameState.machines[0].id;
   gameState.score = 0;
   gameState.cyclesCompleted = 0;
+  gameState.laneCyclesCompleted = { LEFT: 0, RIGHT: 0 };
+  gameState.dissonantStrings.LEFT = { lane: "LEFT", tension: 0.25, rate: 0.052, blocked: false, blockTimer: 0, sootheBtn: { x: 0, y: 0, w: 0, h: 0 } };
+  gameState.dissonantStrings.RIGHT = { lane: "RIGHT", tension: 0.4, rate: 0.058, blocked: false, blockTimer: 0, sootheBtn: { x: 0, y: 0, w: 0, h: 0 } };
 }
 
 /**
@@ -1245,6 +1259,9 @@ function startLevel2() {
   gameState.targetCycles = 6;
   gameState.score = 0;
   gameState.cyclesCompleted = 0;
+  gameState.laneCyclesCompleted = { LEFT: 0, RIGHT: 0 };
+  gameState.dissonantStrings.LEFT = { lane: "LEFT", tension: 0.25, rate: 0.052, blocked: false, blockTimer: 0, sootheBtn: { x: 0, y: 0, w: 0, h: 0 } };
+  gameState.dissonantStrings.RIGHT = { lane: "RIGHT", tension: 0.4, rate: 0.058, blocked: false, blockTimer: 0, sootheBtn: { x: 0, y: 0, w: 0, h: 0 } };
   gameState.ambientCycle.phase = "EXPANSION";
   gameState.ambientCycle.timer = 0;
   gameState.ambientCycle.duration = 9.5;
@@ -2191,7 +2208,7 @@ function renderVictoryOverlay(w, h) {
   ctx.roundRect(contX, btnY, btnW, btnH, 8);
   ctx.fill();
   ctx.fillStyle = "#102018";
-  ctx.fillText("Continue to Level 2", contX + btnW * 0.5, btnY + btnH * 0.5 + 0.5);
+  ctx.fillText(gameState.currentLevel === 1 ? "Continue to Level 2" : "Replay Level 2", contX + btnW * 0.5, btnY + btnH * 0.5 + 0.5);
   ctx.restore();
 }
 

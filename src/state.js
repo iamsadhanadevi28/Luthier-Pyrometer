@@ -22,7 +22,7 @@ export const LEVELS = [
     name: 'The Resonant Forge',
     activeKilnCount: 2, // Dual active kilns for the full challenge
     timeLimit: 75,
-    ambientSpeed: 0.48,
+    ambientSpeed: 0.72, // Brisk expansion/contraction cycles in Level 2
     treble: { targetFret: 1, targetColor: '#f6d890', targetName: 'GOLD', heat: 0.58, target: 0.62, safeMax: 0.78 },
     bass: { targetFret: 0, targetColor: '#68d6c2', targetName: 'TEAL', heat: 0.64, target: 0.58, safeMax: 0.78 },
     startFrets: [2, 0, 2, 1, 2, 1],

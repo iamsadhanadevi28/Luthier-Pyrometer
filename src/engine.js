@@ -87,7 +87,8 @@ export class GameEngine {
         if (data.autoDraft) {
           k.heat += (k.target - k.heat) * dt * 1.4;
         } else {
-          const ambientForce = data.ambientDrift * 0.022;
+          const ambientStrength = data.level === 2 ? 0.048 : 0.022;
+          const ambientForce = data.ambientDrift * ambientStrength;
           k.heat = Math.max(0.12, Math.min(1.0, k.heat + ambientForce * dt));
         }
         if (k.feedbackTimer > 0) {

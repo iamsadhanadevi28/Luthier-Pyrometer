@@ -197,13 +197,13 @@ export class Renderer {
   _drawKilnSection(ctx, stateData, t) {
     this._drawSectionFrame(ctx, 24, 120, 266, 440, 'KILN ZONES', '#ff9e44');
 
-    // Upper chamber: Treble Kiln
-    this._drawKilnChamber(ctx, 44, 168, 226, 174, stateData.kilns[1], t, 1.2);
-    // Lower chamber: Bass Kiln
-    this._drawKilnChamber(ctx, 44, 362, 226, 178, stateData.kilns[0], t, 0);
+    // Upper chamber: Primary Treble Kiln
+    this._drawKilnChamber(ctx, 44, 168, 226, 174, stateData.kilns[1], t, 1.2, false);
+    // Lower chamber: Bass Kiln (resting/secondary in Level 1)
+    this._drawKilnChamber(ctx, 44, 362, 226, 178, stateData.kilns[0], t, 0, stateData.level === 1);
   }
 
-  _drawKilnChamber(ctx, x, y, w, h, kiln, t, phaseOffset) {
+  _drawKilnChamber(ctx, x, y, w, h, kiln, t, phaseOffset, isResting = false) {
     const cx = x + w * 0.5;
     const pulse = 0.88 + Math.sin(t * 3.4 + phaseOffset) * 0.12;
     const heat = kiln.heat;
@@ -346,10 +346,10 @@ export class Renderer {
     ctx.fillText(`TARGET: ${kiln.targetName}`, x + 39, y + 60);
 
     // Small helper caption
-    ctx.fillStyle = 'rgba(200, 182, 152, 0.72)';
+    ctx.fillStyle = isResting ? '#8ee5d4' : 'rgba(200, 182, 152, 0.72)';
     ctx.font = '10px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Click to stoke', cx, y + h - 9);
+    ctx.fillText(isResting ? 'Resting · Level 2' : 'Click to stoke', cx, y + h - 9);
     ctx.restore();
   }
 

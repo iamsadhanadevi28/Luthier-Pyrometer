@@ -10,15 +10,17 @@ export const LEVELS = [
   {
     id: 1,
     name: 'The Warm Hearth',
-    timeLimit: 90,
-    ambientSpeed: 0.32,
-    treble: { targetFret: 0, targetColor: '#68d6c2', targetName: 'TEAL', heat: 0.52, target: 0.60, safeMax: 0.85 },
-    bass: { targetFret: 2, targetColor: '#ff9e44', targetName: 'AMBER', heat: 0.68, target: 0.72, safeMax: 0.85 },
-    startFrets: [1, 0, 2, 1, 2, 0],
+    activeKilnCount: 1, // Single primary kiln target for a calm introduction
+    timeLimit: 120,
+    ambientSpeed: 0.16,
+    treble: { targetFret: 0, targetColor: '#68d6c2', targetName: 'TEAL', heat: 0.50, target: 0.58, safeMax: 0.88 },
+    bass: { targetFret: 0, targetColor: '#68d6c2', targetName: 'TEAL', heat: 0.42, target: 0.50, safeMax: 0.88 },
+    startFrets: [1, 0, 1, 2, 0, 1],
   },
   {
     id: 2,
     name: 'The Resonant Forge',
+    activeKilnCount: 2, // Dual active kilns for the full challenge
     timeLimit: 75,
     ambientSpeed: 0.48,
     treble: { targetFret: 1, targetColor: '#f6d890', targetName: 'GOLD', heat: 0.58, target: 0.62, safeMax: 0.78 },
@@ -117,7 +119,11 @@ export class GameState {
   }
 
   getTargetFretForRig(rigIndex) {
-    // Rigs 0-2 (C4, D4, E4) follow Treble Kiln; Rigs 3-5 (G4, A4, C5) follow Bass Kiln
+    // In Level 1, all 6 rigs follow the single primary Treble Kiln target
+    if (this.data.level === 1) {
+      return this.data.kilns[1].targetFret;
+    }
+    // In Level 2, Rigs 0-2 follow Treble Kiln; Rigs 3-5 follow Bass Kiln
     return rigIndex < 3 ? this.data.kilns[1].targetFret : this.data.kilns[0].targetFret;
   }
 

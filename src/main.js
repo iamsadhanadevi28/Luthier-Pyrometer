@@ -17,7 +17,11 @@ function bootstrap() {
   const pauseOverlay = document.getElementById('pause-overlay');
   const wonOverlay = document.getElementById('won-overlay');
   const failedOverlay = document.getElementById('failed-overlay');
+  const wonTitle = document.getElementById('won-title');
   const wonSummary = document.getElementById('won-summary');
+  const wonScore = document.getElementById('won-score');
+  const wonTime = document.getElementById('won-time');
+  const wonCore = document.getElementById('won-core');
   const failedTitle = document.getElementById('failed-title');
   const failedReason = document.getElementById('failed-reason');
 
@@ -67,7 +71,13 @@ function bootstrap() {
     btnLevel2.textContent = isL2Unlocked ? 'Level 2 · Resonant Forge' : 'Level 2 · Locked';
 
     if (isWon) {
-      wonSummary.textContent = `Score: ${data.score} · Time Left: ${formatTime(data.timeRemaining)}`;
+      wonTitle.textContent = data.level === 1 ? 'Level 1 Complete!' : 'Workshop Mastered!';
+      wonSummary.textContent = data.level === 1
+        ? 'The Warm Hearth is balanced. Level 2 is now unlocked!'
+        : 'All kiln zones and filaments are in perfect harmony.';
+      wonScore.textContent = String(data.score);
+      wonTime.textContent = formatTime(data.timeRemaining);
+      wonCore.textContent = `${Math.round(data.coreCondition)}%`;
       btnNextLevel.classList.toggle('hidden', data.level >= 2);
     }
     if (isFailed) {

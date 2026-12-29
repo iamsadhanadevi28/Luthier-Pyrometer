@@ -316,3 +316,45 @@ kbd {
   border: 1px solid var(--brass-dim);
   border-radius: 4px;
 }
+
+/* Victory / Level Completion Animations & Summary Grid */
+@keyframes victoryPop {
+  0% { opacity: 0; transform: scale(0.92) translateY(10px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes sealPulse {
+  0%, 100% { transform: scale(1); text-shadow: 0 0 12px rgba(104, 214, 194, 0.55); }
+  50% { transform: scale(1.14); text-shadow: 0 0 24px rgba(246, 216, 144, 0.85); }
+}
+
+.victory-card {
+  animation: victoryPop 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  box-shadow:
+    0 24px 56px rgba(0, 0, 0, 0.7),
+    0 0 44px rgba(104, 214, 194, 0.28);
+}
+
+.victory-seal {
+  font-size: 2.2rem;
+  color: var(--brass-bright);
+  margin-bottom: 4px;
+  animation: sealPulse 2.1s ease-in-out infinite;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0 0 20px;
+}
+
+.summary-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 6px;
+  background: rgba(16, 10, 6, 0.72);
+  border: 1px solid var(--brass-dim);
+  border-radius: 8px;
+}

@@ -82,12 +82,27 @@
       </section>
       <!-- Won overlay (Level Complete) -->
       <section id="won-overlay" class="modal-overlay hidden" aria-label="Level Complete">
-        <div class="workshop-card compact">
+        <div class="workshop-card compact victory-card">
+          <div class="victory-seal" aria-hidden="true">✦</div>
           <p class="eyebrow">Resonance Achieved</p>
-          <h2 class="title-sm">Workshop Balanced!</h2>
-          <p id="won-summary" class="subtitle">All filament colors matched with cores intact.</p>
+          <h2 id="won-title" class="title-sm">Level 1 Complete!</h2>
+          <p id="won-summary" class="subtitle">All filament colors matched with fragile cores intact.</p>
+          <div class="summary-grid" aria-label="Performance Summary">
+            <div class="summary-stat">
+              <span class="hud-label">Score</span>
+              <span id="won-score" class="hud-value">0</span>
+            </div>
+            <div class="summary-stat">
+              <span class="hud-label">Time Left</span>
+              <span id="won-time" class="hud-value">00:00</span>
+            </div>
+            <div class="summary-stat">
+              <span class="hud-label">Core</span>
+              <span id="won-core" class="hud-value">100%</span>
+            </div>
+          </div>
           <div class="card-actions column">
-            <button id="btn-next-level" class="primary-btn hidden" type="button">Next Level</button>
+            <button id="btn-next-level" class="primary-btn hidden" type="button">Continue to Level 2</button>
             <button id="btn-play-again" class="secondary-btn" type="button">Play Again</button>
             <button id="btn-won-menu" class="ghost-btn" type="button">Return to Title</button>
           </div>

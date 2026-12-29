@@ -256,6 +256,26 @@ export class Renderer {
       ctx.stroke();
     }
 
+    // Fragile crystal core suspended inside the kiln hearth
+    const overheating = heat > kiln.safeMax;
+    const coreColor = overheating ? '#ff4d4d' : kiln.core < 50 ? '#ff9e44' : '#68d6c2';
+    const coreY = y + h - 54 + Math.sin(t * (overheating ? 12 : 2.5)) * (overheating ? 2.5 : 1.5);
+    ctx.save();
+    ctx.fillStyle = coreColor;
+    ctx.shadowColor = coreColor;
+    ctx.shadowBlur = overheating ? 18 : 10;
+    ctx.beginPath();
+    ctx.moveTo(cx, coreY - 14);
+    ctx.lineTo(cx + 11, coreY);
+    ctx.lineTo(cx, coreY + 14);
+    ctx.lineTo(cx - 11, coreY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#fff7e6';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.restore();
+
     // Brass arch trim
     ctx.strokeStyle = PALETTE.brass;
     ctx.lineWidth = 3.5;
@@ -284,6 +304,17 @@ export class Renderer {
     const targetX = x + 12 + barW * kiln.target;
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(targetX - 1.5, y + 29, 3, 14);
+
+    // Safe max limit marker (red notch)
+    const safeMaxX = x + 12 + barW * kiln.safeMax;
+    ctx.fillStyle = '#ff5a5f';
+    ctx.fillRect(safeMaxX - 1, y + 29, 2, 14);
+
+    // Core condition readout on bottom left of kiln chamber
+    ctx.fillStyle = heat > kiln.safeMax ? '#ff6b57' : '#8ee5d4';
+    ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`CORE ${Math.round(kiln.core)}%`, x + 12, y + 86);
 
     // Live closer/farther feedback tag
     if (kiln.feedback) {

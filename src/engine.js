@@ -91,6 +91,23 @@ export class GameEngine {
 
       if (data.mode === GAME_MODES.PLAYING) {
         data.timeRemaining = Math.max(0, data.timeRemaining - dt);
+
+        // Update fragile cores inside each kiln zone
+        let minCore = 100;
+        for (const k of data.kilns) {
+          if (k.heat > k.safeMax) {
+            const excess = (k.heat - k.safeMax) * 100;
+            k.core = Math.max(0, k.core - (8 + excess * 0.65) * dt);
+          }
+          if (k.core < minCore) minCore = k.core;
+        }
+        data.coreCondition = minCore;
+
+        if (minCore <= 0) {
+          this.state.setMode(GAME_MODES.FAILED);
+          return;
+        }
+
         // Throttled HUD sync (~4 Hz)
         this.hudSyncTimer += dt;
         if (this.hudSyncTimer >= 0.25) {

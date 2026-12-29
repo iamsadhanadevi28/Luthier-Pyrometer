@@ -11,6 +11,7 @@ export const GAME_MODES = Object.freeze({
   MENU: 'MENU',
   PLAYING: 'PLAYING',
   PAUSED: 'PAUSED',
+  FAILED: 'FAILED',
 });
 
 export const PALETTE = Object.freeze({

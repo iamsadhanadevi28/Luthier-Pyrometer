@@ -26,10 +26,10 @@ export class GameState {
       autoDraft: false,
       activeZone: null, // hover highlight id
 
-      // Two interactive kiln zones (left section) — each displays a required target color & temperature
+      // Two interactive kiln zones (left section) — each contains a fragile core with a safe temperature range
       kilns: [
-        { id: 'kiln-bass', label: 'BASS KILN', heat: 0.68, target: 0.72, color: '#ff9e44', targetFret: 2, targetColor: '#ff9e44', targetName: 'AMBER', feedback: null, feedbackTimer: 0 },
-        { id: 'kiln-treble', label: 'TREBLE KILN', heat: 0.52, target: 0.60, color: '#ffbe63', targetFret: 0, targetColor: '#68d6c2', targetName: 'TEAL', feedback: null, feedbackTimer: 0 },
+        { id: 'kiln-bass', label: 'BASS KILN', heat: 0.68, target: 0.72, safeMin: 0.35, safeMax: 0.85, core: 100, color: '#ff9e44', targetFret: 2, targetColor: '#ff9e44', targetName: 'AMBER', feedback: null, feedbackTimer: 0 },
+        { id: 'kiln-treble', label: 'TREBLE KILN', heat: 0.52, target: 0.60, safeMin: 0.30, safeMax: 0.80, core: 100, color: '#ffbe63', targetFret: 0, targetColor: '#68d6c2', targetName: 'TEAL', feedback: null, feedbackTimer: 0 },
       ],
 
       // Interactive soundboard-fret pyrometer rigs (6 rigs across the center bay)
@@ -153,7 +153,11 @@ export class GameState {
     this.data.autoDraft = false;
     this.data.ripples.length = 0;
     this.data.kilns[0].heat = 0.68;
+    this.data.kilns[0].core = 100;
+    this.data.kilns[0].feedback = null;
     this.data.kilns[1].heat = 0.52;
+    this.data.kilns[1].core = 100;
+    this.data.kilns[1].feedback = null;
     for (const s of this.data.strings) {
       s.vibrate = 0;
       s.phase = 0;

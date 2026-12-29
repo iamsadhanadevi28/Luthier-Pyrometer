@@ -15,6 +15,7 @@ function bootstrap() {
   const hudOverlay = document.getElementById('hud-overlay');
   const menuOverlay = document.getElementById('menu-overlay');
   const pauseOverlay = document.getElementById('pause-overlay');
+  const failedOverlay = document.getElementById('failed-overlay');
 
   const hudLevel = document.getElementById('hud-level');
   const hudTargets = document.getElementById('hud-targets');
@@ -30,6 +31,8 @@ function bootstrap() {
   const btnResume = document.getElementById('btn-resume');
   const btnRestart = document.getElementById('btn-restart');
   const btnMenu = document.getElementById('btn-menu');
+  const btnRetry = document.getElementById('btn-retry');
+  const btnFailedMenu = document.getElementById('btn-failed-menu');
 
   const state = new GameState();
   const renderer = new Renderer(canvas);
@@ -42,9 +45,11 @@ function bootstrap() {
     const isMenu = data.mode === GAME_MODES.MENU;
     const isPlaying = data.mode === GAME_MODES.PLAYING;
     const isPaused = data.mode === GAME_MODES.PAUSED;
+    const isFailed = data.mode === GAME_MODES.FAILED;
 
     menuOverlay.classList.toggle('hidden', !isMenu);
     pauseOverlay.classList.toggle('hidden', !isPaused);
+    failedOverlay.classList.toggle('hidden', !isFailed);
     hudOverlay.classList.toggle('hidden', isMenu);
 
     hudLevel.textContent = String(data.level);
@@ -101,6 +106,16 @@ function bootstrap() {
   });
 
   btnMenu.addEventListener('click', () => {
+    state.resetSession();
+    state.setMode(GAME_MODES.MENU);
+  });
+
+  btnRetry.addEventListener('click', () => {
+    state.resetSession();
+    state.setMode(GAME_MODES.PLAYING);
+  });
+
+  btnFailedMenu.addEventListener('click', () => {
     state.resetSession();
     state.setMode(GAME_MODES.MENU);
   });

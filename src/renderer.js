@@ -355,7 +355,10 @@ export class Renderer {
   }
 
   _drawSoundboardPyrometerSection(ctx, stateData, t) {
-    this._drawSectionFrame(ctx, 318, 120, 644, 440, 'SOUNDBOARD & FRET PYROMETER RIGS', '#68d6c2');
+    const title = stateData.level === 2
+      ? 'SPLIT-LANE SOUNDBOARD & PYROMETER RIGS (DUAL KILN)'
+      : 'SOUNDBOARD & FRET PYROMETER RIGS';
+    this._drawSectionFrame(ctx, 318, 120, 644, 440, title, stateData.level === 2 ? '#ff9e44' : '#68d6c2');
 
     // Outer spruce soundboard backing behind all 6 rigs
     const boardX = 352;
@@ -374,6 +377,46 @@ export class Renderer {
     ctx.strokeStyle = PALETTE.brassBright;
     ctx.lineWidth = 3;
     ctx.stroke();
+
+    // Level 2 split-lane brass divider & dual lane headers
+    if (stateData.level === 2) {
+      const midX = VIRTUAL_WIDTH * 0.5;
+      ctx.save();
+      ctx.strokeStyle = PALETTE.brassBright;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(midX, boardY + 6);
+      ctx.lineTo(midX, boardY + boardH - 6);
+      ctx.stroke();
+
+      // Lane A header pill (Treble Kiln)
+      const trebleKiln = stateData.kilns[1];
+      ctx.fillStyle = 'rgba(18, 11, 7, 0.88)';
+      ctx.beginPath();
+      ctx.roundRect(boardX + 64, boardY + 6, 152, 20, 10);
+      ctx.fill();
+      ctx.strokeStyle = trebleKiln.targetColor;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = trebleKiln.targetColor;
+      ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`LANE A · ${trebleKiln.targetName}`, boardX + 140, boardY + 16);
+
+      // Lane B header pill (Bass Kiln)
+      const bassKiln = stateData.kilns[0];
+      ctx.fillStyle = 'rgba(18, 11, 7, 0.88)';
+      ctx.beginPath();
+      ctx.roundRect(midX + 72, boardY + 6, 152, 20, 10);
+      ctx.fill();
+      ctx.strokeStyle = bassKiln.targetColor;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = bassKiln.targetColor;
+      ctx.fillText(`LANE B · ${bassKiln.targetName}`, midX + 148, boardY + 16);
+      ctx.restore();
+    }
 
     // Subtle rosette soundhole behind the middle rigs
     const holeX = VIRTUAL_WIDTH * 0.5;

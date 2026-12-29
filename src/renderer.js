@@ -150,6 +150,23 @@ export class Renderer {
     drawPipe(290, 340, 318, 340, 12);
     drawPipe(962, 340, 990, 340, 12);
 
+    // Distinct Lane A (Treble Kiln) & Lane B (Bass Kiln) conduit pipes from left kiln bay
+    ctx.save();
+    ctx.strokeStyle = '#68d6c2';
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(270, 255);
+    ctx.lineTo(318, 255);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ff9e44';
+    ctx.beginPath();
+    ctx.moveTo(270, 452);
+    ctx.lineTo(318, 452);
+    ctx.stroke();
+    ctx.restore();
+
     // Subtle rising steam wisp above kiln manifold
     const puff = (t * 0.5) % 1;
     ctx.save();
@@ -559,6 +576,15 @@ export class Renderer {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(String(s.id + 1), sx, 506);
+
+      // Clear kiln-ownership tag in Level 2 (A = Treble Kiln, B = Bass Kiln)
+      if (stateData.level === 2) {
+        const laneTag = s.id < 3 ? 'A·TRB' : 'B·BAS';
+        const laneColor = s.id < 3 ? '#68d6c2' : '#ff9e44';
+        ctx.fillStyle = laneColor;
+        ctx.font = 'bold 8.5px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText(laneTag, sx, 522);
+      }
 
       ctx.restore();
     }

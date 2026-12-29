@@ -250,17 +250,64 @@ export class GameEngine {
 
   _handleKeyDown(event) {
     const { mode } = this.state.data;
-    if (event.key === 'Escape' || event.key.toLowerCase() === 'p') {
+    const key = event.key.toLowerCase();
+
+    if (event.key === 'Escape' || key === 'p') {
       if (mode === GAME_MODES.PLAYING) {
         this.state.setMode(GAME_MODES.PAUSED);
       } else if (mode === GAME_MODES.PAUSED) {
         this.state.setMode(GAME_MODES.PLAYING);
       }
-    } else if (event.key === 'Enter' && mode === GAME_MODES.MENU) {
+      return;
+    }
+
+    if (event.key === 'Enter' && mode === GAME_MODES.MENU) {
       this.state.resetSession();
       this.state.setMode(GAME_MODES.PLAYING);
-    } else if (event.key.toLowerCase() === 'm') {
-      this.state.toggleMute();
+      return;
     }
+
+    if (key === 'm') {
+      this.state.toggleMute();
+      return;
+    }
+
+    if (mode !== GAME_MODES.PLAYING) return;
+
+    // Number keys 1-6 cycle the fret control (I -> II -> III) on each rig
+    if (key >= '1' && key <= '6') {
+      const rigIndex = Number(key) - 1;
+      const s = this.state.data.strings[rigIndex];
+      if (!s) return;
+      const nextFret = (s.activeFret + 1) % 3;
+      const fretYs = [292, 344, 396];
+      const fretTemps = [0.42, 0.62, 0.84];
+      const sx = VIRTUAL_WIDTH * s.xRatio;
+
+      s.activeFret = nextFret;
+      s.temp = fretTemps[nextFret];
+      s.vibrate = 1;
+      s.filament = Math.min(1, s.filament + 0.35);
+
+      const kilnIndex = s.id < 3 ? 1 : 0;
+      const kiln = this.state.data.kilns[kilnIndex];
+      const heatDelta = nextFret === 0 ? -0.07 : nextFret === 2 ? 0.08 : (kiln.target - kiln.heat) * 0.25;
+      this.state.adjustKiln(kilnIndex, heatDelta);
+
+      const isMatch = this.state.isRigMatched(s);
+      this.state.spawnRipple(sx, fretYs[nextFret], isMatch ? '#68d6c2' : s.color);
+      this.state.addScore(isMatch ? 25 : 10);
+      this.state.checkMatches();
+      return;
+    }
+
+    // Control deck keyboard shortcuts
+    if (key === 's') this._triggerControl('stoke', 174, 642, '#ff9e44');
+    else if (key === 'v') this._triggerControl('vent', 390, 642, '#68d6c2');
+    else if (key === 't') this._triggerControl('calibrate', 620, 642, '#f6d890');
+    else if (key === ' ') {
+      event.preventDefault();
+      this._triggerControl('chord', 857, 642, '#8ee5d4');
+    } else if (key === 'a') this._triggerControl('autodraft', 1093, 642, '#d4a656');
   }
 }

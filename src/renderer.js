@@ -496,11 +496,24 @@ export class Renderer {
         ctx.fillText(fretLabels[f], sx, fy);
       }
 
-      // Bridge pin at bottom of rig
+      // Bridge pin & keyboard shortcut badge [1]-[6] at bottom of rig
       ctx.fillStyle = PALETTE.brassBright;
       ctx.beginPath();
-      ctx.arc(sx, 512, 4.5, 0, Math.PI * 2);
+      ctx.arc(sx, 482, 4, 0, Math.PI * 2);
       ctx.fill();
+
+      ctx.fillStyle = 'rgba(20, 12, 8, 0.85)';
+      ctx.beginPath();
+      ctx.roundRect(sx - 12, 496, 24, 20, 5);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(212, 166, 86, 0.5)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.brassBright;
+      ctx.font = 'bold 11px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(s.id + 1), sx, 506);
 
       ctx.restore();
     }
@@ -602,6 +615,19 @@ export class Renderer {
       ctx.fillText(btn.label, btn.x + btn.w * 0.5 + 8, btn.y + btn.h * 0.5);
       ctx.restore();
     }
+
+    // Clear on-screen keyboard & mouse control instructions
+    ctx.save();
+    ctx.fillStyle = 'rgba(200, 182, 152, 0.85)';
+    ctx.font = '11px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(
+      'Mouse: Click frets (I / II / III), kilns & buttons  ·  Keys: [1–6] Cycle Rig Fret  ·  [S] Stoke  ·  [V] Vent  ·  [T] Tune  ·  [Space] Chord  ·  [A] Auto-Draft  ·  [Esc] Pause',
+      VIRTUAL_WIDTH * 0.5,
+      681
+    );
+    ctx.restore();
   }
 
   _drawAcousticRipples(ctx, ripples) {

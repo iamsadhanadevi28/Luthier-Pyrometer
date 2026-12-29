@@ -1,5 +1,11 @@
 import { GAME_MODES } from './config.js';
 
+export const FILAMENT_COLORS = [
+  { fret: 0, name: 'TEAL', hex: '#68d6c2' },
+  { fret: 1, name: 'GOLD', hex: '#f6d890' },
+  { fret: 2, name: 'AMBER', hex: '#ff9e44' },
+];
+
 /**
  * Centralized state management for the interactive fantasy acoustic workshop.
  */
@@ -20,10 +26,10 @@ export class GameState {
       autoDraft: false,
       activeZone: null, // hover highlight id
 
-      // Two interactive kiln zones (left section)
+      // Two interactive kiln zones (left section) — each displays a required target color
       kilns: [
-        { id: 'kiln-bass', label: 'BASS KILN', heat: 0.68, target: 0.72, color: '#ff9e44' },
-        { id: 'kiln-treble', label: 'TREBLE KILN', heat: 0.52, target: 0.60, color: '#ffbe63' },
+        { id: 'kiln-bass', label: 'BASS KILN', heat: 0.68, target: 0.72, color: '#ff9e44', targetFret: 2, targetColor: '#ff9e44', targetName: 'AMBER' },
+        { id: 'kiln-treble', label: 'TREBLE KILN', heat: 0.52, target: 0.60, color: '#ffbe63', targetFret: 0, targetColor: '#68d6c2', targetName: 'TEAL' },
       ],
 
       // Interactive soundboard-fret pyrometer rigs (6 rigs across the center bay)
@@ -84,9 +90,28 @@ export class GameState {
     this.notify();
   }
 
+  getTargetFretForRig(rigIndex) {
+    // Rigs 0-2 (C4, D4, E4) follow Treble Kiln; Rigs 3-5 (G4, A4, C5) follow Bass Kiln
+    return rigIndex < 3 ? this.data.kilns[1].targetFret : this.data.kilns[0].targetFret;
+  }
+
+  isRigMatched(rig) {
+    return rig.activeFret === this.getTargetFretForRig(rig.id);
+  }
+
+  checkMatches() {
+    let matched = 0;
+    for (const s of this.data.strings) {
+      if (this.isRigMatched(s)) matched++;
+    }
+    this.data.progress = Math.round((matched / this.data.strings.length) * 100);
+    this.data.targetColors = [this.data.kilns[1].targetColor, this.data.kilns[0].targetColor];
+    this.notify();
+    return matched;
+  }
+
   addScore(points) {
     this.data.score += points;
-    this.data.progress = Math.min(100, Math.round((this.data.score / 200) * 100));
     this.notify();
   }
 

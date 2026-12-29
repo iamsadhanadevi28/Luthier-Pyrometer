@@ -267,6 +267,26 @@ export class Renderer {
     ctx.fillStyle = kiln.color;
     ctx.fillRect(x + 12, y + 32, barW * heat, 8);
 
+    // Required target filament color badge
+    ctx.fillStyle = 'rgba(16, 10, 6, 0.85)';
+    ctx.beginPath();
+    ctx.roundRect(x + 12, y + 48, barW, 24, 6);
+    ctx.fill();
+    ctx.strokeStyle = kiln.targetColor;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    ctx.fillStyle = kiln.targetColor;
+    ctx.beginPath();
+    ctx.arc(x + 26, y + 60, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = PALETTE.parchment;
+    ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`TARGET: ${kiln.targetName}`, x + 39, y + 60);
+
     // Small helper caption
     ctx.fillStyle = 'rgba(200, 182, 152, 0.72)';
     ctx.font = '10px "Segoe UI", system-ui, sans-serif';
@@ -319,16 +339,31 @@ export class Renderer {
       const rigW = 58;
       const rigX = sx - rigW * 0.5;
       const activeColor = fretColors[s.activeFret] || s.color;
+      const targetFret = s.id < 3 ? stateData.kilns[1].targetFret : stateData.kilns[0].targetFret;
+      const isMatched = s.activeFret === targetFret;
 
-      // 1. Rig brass chassis housing
+      // 1. Rig brass chassis housing (glows when matched to kiln target color)
       ctx.save();
       ctx.fillStyle = 'rgba(24, 15, 9, 0.82)';
       ctx.beginPath();
       ctx.roundRect(rigX, 178, rigW, 350, 10);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(212, 166, 86, 0.55)';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = isMatched ? activeColor : 'rgba(212, 166, 86, 0.55)';
+      ctx.lineWidth = isMatched ? 2.6 : 1.6;
+      if (isMatched) {
+        ctx.shadowColor = activeColor;
+        ctx.shadowBlur = 10;
+      }
       ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Match checkmark badge in top corner
+      if (isMatched) {
+        ctx.fillStyle = activeColor;
+        ctx.font = 'bold 11px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('✓', sx, 171);
+      }
 
       // 2. Filament display capsule at top of rig
       ctx.fillStyle = '#120a06';

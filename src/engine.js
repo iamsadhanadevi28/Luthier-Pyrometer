@@ -172,8 +172,11 @@ export class GameEngine {
           s.temp = fretTemps[f];
           s.vibrate = 1;
           s.filament = Math.min(1, s.filament + 0.35);
-          this.state.spawnRipple(sx, fy, s.color);
-          this.state.addScore(15);
+
+          const isMatch = this.state.isRigMatched(s);
+          this.state.spawnRipple(sx, fy, isMatch ? '#68d6c2' : s.color);
+          this.state.addScore(isMatch ? 25 : 10);
+          this.state.checkMatches();
           return;
         }
       }

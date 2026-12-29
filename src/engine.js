@@ -350,6 +350,13 @@ export class GameEngine {
       return;
     }
 
+    // Instant restart shortcut [R] works in PLAYING, PAUSED, WON, or FAILED modes
+    if (key === 'r' && mode !== GAME_MODES.MENU) {
+      this.state.resetSession();
+      this.state.setMode(GAME_MODES.PLAYING);
+      return;
+    }
+
     if (mode !== GAME_MODES.PLAYING) return;
 
     // Number keys 1-6 cycle the fret control (I -> II -> III) on each rig

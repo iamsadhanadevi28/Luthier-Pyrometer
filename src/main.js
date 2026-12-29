@@ -30,6 +30,8 @@ function bootstrap() {
   const hudTime = document.getElementById('hud-time');
 
   const btnStart = document.getElementById('btn-start');
+  const btnLevel2 = document.getElementById('btn-level-2');
+  const btnNextLevel = document.getElementById('btn-next-level');
   const btnPause = document.getElementById('btn-pause');
   const btnMute = document.getElementById('btn-mute');
   const btnResume = document.getElementById('btn-resume');
@@ -60,8 +62,13 @@ function bootstrap() {
     failedOverlay.classList.toggle('hidden', !isFailed);
     hudOverlay.classList.toggle('hidden', isMenu);
 
+    const isL2Unlocked = data.unlockedLevel >= 2;
+    btnLevel2.disabled = !isL2Unlocked;
+    btnLevel2.textContent = isL2Unlocked ? 'Level 2 · Resonant Forge' : 'Level 2 · Locked';
+
     if (isWon) {
       wonSummary.textContent = `Score: ${data.score} · Time Left: ${formatTime(data.timeRemaining)}`;
+      btnNextLevel.classList.toggle('hidden', data.level >= 2);
     }
     if (isFailed) {
       failedTitle.textContent = data.timeRemaining <= 0 ? 'Time Expired' : 'Core Melted';
@@ -103,7 +110,19 @@ function bootstrap() {
 
   // Wire UI buttons
   btnStart.addEventListener('click', () => {
-    state.resetSession();
+    state.loadLevel(1);
+    state.setMode(GAME_MODES.PLAYING);
+  });
+
+  btnLevel2.addEventListener('click', () => {
+    if (state.data.unlockedLevel >= 2) {
+      state.loadLevel(2);
+      state.setMode(GAME_MODES.PLAYING);
+    }
+  });
+
+  btnNextLevel.addEventListener('click', () => {
+    state.loadLevel(2);
     state.setMode(GAME_MODES.PLAYING);
   });
 

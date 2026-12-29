@@ -6,6 +6,27 @@ export const FILAMENT_COLORS = [
   { fret: 2, name: 'AMBER', hex: '#ff9e44' },
 ];
 
+export const LEVELS = [
+  {
+    id: 1,
+    name: 'The Warm Hearth',
+    timeLimit: 90,
+    ambientSpeed: 0.32,
+    treble: { targetFret: 0, targetColor: '#68d6c2', targetName: 'TEAL', heat: 0.52, target: 0.60, safeMax: 0.85 },
+    bass: { targetFret: 2, targetColor: '#ff9e44', targetName: 'AMBER', heat: 0.68, target: 0.72, safeMax: 0.85 },
+    startFrets: [1, 0, 2, 1, 2, 0],
+  },
+  {
+    id: 2,
+    name: 'The Resonant Forge',
+    timeLimit: 75,
+    ambientSpeed: 0.48,
+    treble: { targetFret: 1, targetColor: '#f6d890', targetName: 'GOLD', heat: 0.58, target: 0.62, safeMax: 0.78 },
+    bass: { targetFret: 0, targetColor: '#68d6c2', targetName: 'TEAL', heat: 0.64, target: 0.58, safeMax: 0.78 },
+    startFrets: [2, 0, 2, 1, 2, 1],
+  },
+];
+
 /**
  * Centralized state management for the interactive fantasy acoustic workshop.
  */
@@ -15,6 +36,8 @@ export class GameState {
     this.data = {
       mode: GAME_MODES.MENU,
       level: 1,
+      unlockedLevel: Number(localStorage.getItem('aether_luthier_unlocked') || 1),
+      ambientSpeed: LEVELS[0].ambientSpeed,
       score: 0,
       harmony: 100,
       coreCondition: 100,
@@ -145,29 +168,69 @@ export class GameState {
     this.addScore(15);
   }
 
-  resetSession() {
-    this.data.level = 1;
+  unlockNextLevel() {
+    if (this.data.level === 1 && this.data.unlockedLevel < 2) {
+      this.data.unlockedLevel = 2;
+      try {
+        localStorage.setItem('aether_luthier_unlocked', '2');
+      } catch (_) {
+        // Ignore storage errors in restricted environments
+      }
+      this.notify();
+    }
+  }
+
+  loadLevel(levelNum) {
+    const cfg = LEVELS[levelNum - 1] || LEVELS[0];
+    this.data.level = cfg.id;
+    this.data.ambientSpeed = cfg.ambientSpeed;
     this.data.score = 0;
     this.data.harmony = 100;
     this.data.coreCondition = 100;
     this.data.progress = 0;
-    this.data.timeRemaining = 90;
+    this.data.timeRemaining = cfg.timeLimit;
     this.data.failReason = '';
     this.data.elapsed = 0;
     this.data.autoDraft = false;
     this.data.ripples.length = 0;
-    this.data.kilns[0].heat = 0.68;
-    this.data.kilns[0].core = 100;
-    this.data.kilns[0].feedback = null;
-    this.data.kilns[1].heat = 0.52;
-    this.data.kilns[1].core = 100;
-    this.data.kilns[1].feedback = null;
-    for (const s of this.data.strings) {
+
+    // Apply Bass Kiln (index 0) and Treble Kiln (index 1)
+    Object.assign(this.data.kilns[0], {
+      heat: cfg.bass.heat,
+      target: cfg.bass.target,
+      safeMax: cfg.bass.safeMax,
+      core: 100,
+      targetFret: cfg.bass.targetFret,
+      targetColor: cfg.bass.targetColor,
+      targetName: cfg.bass.targetName,
+      feedback: null,
+      feedbackTimer: 0,
+    });
+    Object.assign(this.data.kilns[1], {
+      heat: cfg.treble.heat,
+      target: cfg.treble.target,
+      safeMax: cfg.treble.safeMax,
+      core: 100,
+      targetFret: cfg.treble.targetFret,
+      targetColor: cfg.treble.targetColor,
+      targetName: cfg.treble.targetName,
+      feedback: null,
+      feedbackTimer: 0,
+    });
+
+    this.data.strings.forEach((s, i) => {
+      s.activeFret = cfg.startFrets[i] ?? 0;
       s.vibrate = 0;
       s.phase = 0;
       s.filament = 0.45;
-    }
-    this.notify();
+    });
+
+    this.data.targetColors = [cfg.treble.targetColor, cfg.bass.targetColor];
+    this.checkMatches();
+  }
+
+  resetSession() {
+    this.loadLevel(this.data.level || 1);
   }
 
   spawnRipple(x, y, color = '#f6d890') {

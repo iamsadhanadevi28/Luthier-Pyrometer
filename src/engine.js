@@ -79,7 +79,7 @@ export class GameEngine {
       this._updateDustMotes(dt);
 
       // Ambient temperature cycle: gentle Expansion (warming) & Contraction (cooling) phases
-      data.ambientDrift = Math.sin(data.elapsed * 0.32);
+      data.ambientDrift = Math.sin(data.elapsed * (data.ambientSpeed || 0.32));
       data.ambientPhase = data.ambientDrift >= 0 ? 'EXPANSION' : 'CONTRACTION';
 
       // Apply ambient influence gradually to each kiln zone
@@ -134,6 +134,7 @@ export class GameEngine {
         // Win if all 6 filament colors match their targets while all cores are safe
         const allSafe = data.kilns.every((k) => k.core > 0 && k.heat <= k.safeMax);
         if (data.progress >= 100 && allSafe) {
+          this.state.unlockNextLevel();
           this.sound.playMatchChime();
           this.state.setMode(GAME_MODES.WON);
           return;

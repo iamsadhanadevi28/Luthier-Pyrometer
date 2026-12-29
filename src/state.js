@@ -20,6 +20,7 @@ export class GameState {
       coreCondition: 100,
       progress: 0,
       timeRemaining: 90, // seconds
+      failReason: '',
       targetColors: ['#f6d890', '#68d6c2', '#ffcf7a'],
       muted: false,
       elapsed: 0,
@@ -151,6 +152,7 @@ export class GameState {
     this.data.coreCondition = 100;
     this.data.progress = 0;
     this.data.timeRemaining = 90;
+    this.data.failReason = '';
     this.data.elapsed = 0;
     this.data.autoDraft = false;
     this.data.ripples.length = 0;

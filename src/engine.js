@@ -117,8 +117,25 @@ export class GameEngine {
         }
 
         if (minCore <= 0) {
+          data.failReason = 'A fragile kiln core exceeded its safe temperature limit.';
           this.sound.playCoreMelt();
           this.state.setMode(GAME_MODES.FAILED);
+          return;
+        }
+
+        // Lose if timer expires before matching all filament colors
+        if (data.timeRemaining <= 0) {
+          data.failReason = 'The level timer expired before the filaments were harmonized.';
+          this.sound.playCoreMelt();
+          this.state.setMode(GAME_MODES.FAILED);
+          return;
+        }
+
+        // Win if all 6 filament colors match their targets while all cores are safe
+        const allSafe = data.kilns.every((k) => k.core > 0 && k.heat <= k.safeMax);
+        if (data.progress >= 100 && allSafe) {
+          this.sound.playMatchChime();
+          this.state.setMode(GAME_MODES.WON);
           return;
         }
 

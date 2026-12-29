@@ -15,7 +15,11 @@ function bootstrap() {
   const hudOverlay = document.getElementById('hud-overlay');
   const menuOverlay = document.getElementById('menu-overlay');
   const pauseOverlay = document.getElementById('pause-overlay');
+  const wonOverlay = document.getElementById('won-overlay');
   const failedOverlay = document.getElementById('failed-overlay');
+  const wonSummary = document.getElementById('won-summary');
+  const failedTitle = document.getElementById('failed-title');
+  const failedReason = document.getElementById('failed-reason');
 
   const hudLevel = document.getElementById('hud-level');
   const hudTargets = document.getElementById('hud-targets');
@@ -33,6 +37,8 @@ function bootstrap() {
   const btnMenu = document.getElementById('btn-menu');
   const btnRetry = document.getElementById('btn-retry');
   const btnFailedMenu = document.getElementById('btn-failed-menu');
+  const btnPlayAgain = document.getElementById('btn-play-again');
+  const btnWonMenu = document.getElementById('btn-won-menu');
 
   const state = new GameState();
   const renderer = new Renderer(canvas);
@@ -45,12 +51,22 @@ function bootstrap() {
     const isMenu = data.mode === GAME_MODES.MENU;
     const isPlaying = data.mode === GAME_MODES.PLAYING;
     const isPaused = data.mode === GAME_MODES.PAUSED;
+    const isWon = data.mode === GAME_MODES.WON;
     const isFailed = data.mode === GAME_MODES.FAILED;
 
     menuOverlay.classList.toggle('hidden', !isMenu);
     pauseOverlay.classList.toggle('hidden', !isPaused);
+    wonOverlay.classList.toggle('hidden', !isWon);
     failedOverlay.classList.toggle('hidden', !isFailed);
     hudOverlay.classList.toggle('hidden', isMenu);
+
+    if (isWon) {
+      wonSummary.textContent = `Score: ${data.score} · Time Left: ${formatTime(data.timeRemaining)}`;
+    }
+    if (isFailed) {
+      failedTitle.textContent = data.timeRemaining <= 0 ? 'Time Expired' : 'Core Melted';
+      failedReason.textContent = data.failReason || 'A fragile kiln core exceeded its safe temperature limit.';
+    }
 
     hudLevel.textContent = String(data.level);
 
@@ -116,6 +132,16 @@ function bootstrap() {
   });
 
   btnFailedMenu.addEventListener('click', () => {
+    state.resetSession();
+    state.setMode(GAME_MODES.MENU);
+  });
+
+  btnPlayAgain.addEventListener('click', () => {
+    state.resetSession();
+    state.setMode(GAME_MODES.PLAYING);
+  });
+
+  btnWonMenu.addEventListener('click', () => {
     state.resetSession();
     state.setMode(GAME_MODES.MENU);
   });

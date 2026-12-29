@@ -79,12 +79,25 @@
           </div>
         </div>
       </section>
-      <!-- Failed overlay (Core Melted) -->
+      <!-- Won overlay (Level Complete) -->
+      <section id="won-overlay" class="modal-overlay hidden" aria-label="Level Complete">
+        <div class="workshop-card compact">
+          <p class="eyebrow">Resonance Achieved</p>
+          <h2 class="title-sm">Workshop Balanced!</h2>
+          <p id="won-summary" class="subtitle">All filament colors matched with cores intact.</p>
+          <div class="card-actions column">
+            <button id="btn-play-again" class="primary-btn" type="button">Play Again</button>
+            <button id="btn-won-menu" class="ghost-btn" type="button">Return to Title</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Failed overlay (Core Melted / Time Expired) -->
       <section id="failed-overlay" class="modal-overlay hidden" aria-label="Attempt Failed">
         <div class="workshop-card compact">
-          <p class="eyebrow" style="color: #ff6b57;">Overheat Failure</p>
-          <h2 class="title-sm">Core Melted</h2>
-          <p class="subtitle">A fragile kiln core exceeded its safe temperature limit.</p>
+          <p class="eyebrow" style="color: #ff6b57;">Attempt Failed</p>
+          <h2 id="failed-title" class="title-sm">Core Melted</h2>
+          <p id="failed-reason" class="subtitle">A fragile kiln core exceeded its safe temperature limit.</p>
           <div class="card-actions column">
             <button id="btn-retry" class="primary-btn" type="button">Try Again</button>
             <button id="btn-failed-menu" class="ghost-btn" type="button">Return to Title</button>

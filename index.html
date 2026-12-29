@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Aether Luthier — Fantasy Acoustic Workshop</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <main class="stage-frame" aria-label="Aether Luthier Game Stage">
+      <canvas id="game-canvas" width="1280" height="720"></canvas>
+
+      <!-- Single-screen HUD overlay (shown in PLAYING state) -->
+      <header id="hud-overlay" class="hud-overlay hidden" aria-live="polite">
+        <div class="hud-group">
+          <div class="hud-badge">
+            <span class="hud-label">Resonance</span>
+            <span id="hud-score" class="hud-value">0</span>
+          </div>
+          <div class="hud-badge">
+            <span class="hud-label">Harmony</span>
+            <span id="hud-harmony" class="hud-value">100%</span>
+          </div>
+        </div>
+
+        <div class="hud-group">
+          <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">
+            Sound: On
+          </button>
+          <button id="btn-pause" class="icon-btn" type="button" title="Pause (Esc)" aria-label="Pause Game">
+            Pause
+          </button>
+        </div>
+      </header>
+
+      <!-- Title / Menu overlay -->
+      <section id="menu-overlay" class="modal-overlay" aria-label="Main Menu">
+        <div class="workshop-card">
+          <p class="eyebrow">Fantasy Acoustic Workshop</p>
+          <h1 class="title">Aether Luthier</h1>
+          <p class="subtitle">
+            Craft, tune, and resonate enchanted instruments beneath the amber lanterns.
+          </p>
+          <div class="card-actions">
+            <button id="btn-start" class="primary-btn" type="button">Enter Workshop</button>
+          </div>
+          <p class="hint">Click or press <kbd>Enter</kbd> to begin &middot; <kbd>Esc</kbd> to pause</p>
+        </div>
+      </section>
+
+      <!-- Pause overlay -->
+      <section id="pause-overlay" class="modal-overlay hidden" aria-label="Game Paused">
+        <div class="workshop-card compact">
+          <p class="eyebrow">Workshop Quiet</p>
+          <h2 class="title-sm">Paused</h2>
+          <div class="card-actions column">
+            <button id="btn-resume" class="primary-btn" type="button">Resume</button>
+            <button id="btn-restart" class="secondary-btn" type="button">Reset Bench</button>
+            <button id="btn-menu" class="ghost-btn" type="button">Return to Title</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

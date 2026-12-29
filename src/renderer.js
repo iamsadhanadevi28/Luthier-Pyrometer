@@ -564,6 +564,24 @@ export class Renderer {
       ctx.arc(sx, 482, 4, 0, Math.PI * 2);
       ctx.fill();
 
+      // Dissonant string tension warning / lock overlay
+      if (s.tension > 0) {
+        const isLocked = s.tension <= 3.5;
+        const badgeColor = isLocked ? '#ff5a5f' : '#ffbe63';
+        ctx.fillStyle = isLocked ? 'rgba(255, 90, 95, 0.22)' : 'rgba(255, 190, 99, 0.14)';
+        ctx.beginPath();
+        ctx.roundRect(rigX, 178, rigW, 350, 10);
+        ctx.fill();
+        ctx.strokeStyle = badgeColor;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        ctx.fillStyle = badgeColor;
+        ctx.font = 'bold 9.5px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(isLocked ? 'TENSION' : '⚠ WARN', sx, 268);
+      }
+
       ctx.fillStyle = 'rgba(20, 12, 8, 0.85)';
       ctx.beginPath();
       ctx.roundRect(sx - 12, 496, 24, 20, 5);

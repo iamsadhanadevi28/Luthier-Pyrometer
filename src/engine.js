@@ -100,6 +100,22 @@ export class GameEngine {
       if (data.mode === GAME_MODES.PLAYING) {
         data.timeRemaining = Math.max(0, data.timeRemaining - dt);
 
+        // Dissonant string tension hazard (active in Level 2)
+        if (data.level === 2) {
+          data.tensionTimer += dt;
+          if (data.tensionTimer >= 8.5) {
+            data.tensionTimer = 0;
+            const idx = Math.floor(data.elapsed * 3) % data.strings.length;
+            if (data.strings[idx].tension <= 0) {
+              data.strings[idx].tension = 4.5; // 1.0s warning + 3.5s lock
+              this.sound.playOverheatWarning();
+            }
+          }
+        }
+        for (const s of data.strings) {
+          if (s.tension > 0) s.tension = Math.max(0, s.tension - dt);
+        }
+
         // Update fragile cores inside each kiln zone
         let minCore = 100;
         let overheating = false;
@@ -229,6 +245,11 @@ export class GameEngine {
       for (let f = 0; f < fretYs.length; f++) {
         const fy = fretYs[f];
         if (Math.abs(pt.x - sx) <= 22 && Math.abs(pt.y - fy) <= 18) {
+          if (s.tension > 0 && s.tension <= 3.5) {
+            this.sound.playOverheatWarning();
+            this.state.spawnRipple(sx, fy, '#ff5a5f');
+            return;
+          }
           s.activeFret = f;
           s.temp = fretTemps[f];
           s.vibrate = 1;
@@ -280,10 +301,12 @@ export class GameEngine {
         break;
       case 'calibrate':
         this.state.calibratePyrometers();
+        for (const s of this.state.data.strings) s.tension = 0;
         this.sound.playMatchChime();
         break;
       case 'chord':
         this.state.pulseAllStrings();
+        for (const s of this.state.data.strings) s.tension = 0;
         this.sound.playMatchChime();
         break;
       case 'autodraft':

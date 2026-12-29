@@ -53,6 +53,7 @@ export class GameState {
       guideStep: 0, // 0..3 active steps in Level 1, 4 = dismissed
       ambientDrift: 0, // -1 (contraction/cooling) to +1 (expansion/warming)
       ambientPhase: 'EXPANSION',
+      tensionTimer: 0, // Hazard timer (active in Level 2)
       activeZone: null, // hover highlight id
 
       // Two interactive kiln zones (left section) — each contains a fragile core with a safe temperature range
@@ -63,12 +64,12 @@ export class GameState {
 
       // Interactive soundboard-fret pyrometer rigs (6 rigs across the center bay)
       strings: [
-        { id: 0, note: 'C4', xRatio: 0.365, vibrate: 0, phase: 0, color: '#f6d890', activeFret: 1, temp: 0.62, filament: 0.45 },
-        { id: 1, note: 'D4', xRatio: 0.419, vibrate: 0, phase: 0, color: '#e8c474', activeFret: 0, temp: 0.55, filament: 0.42 },
-        { id: 2, note: 'E4', xRatio: 0.473, vibrate: 0, phase: 0, color: '#68d6c2', activeFret: 2, temp: 0.71, filament: 0.68 },
-        { id: 3, note: 'G4', xRatio: 0.527, vibrate: 0, phase: 0, color: '#f6d890', activeFret: 1, temp: 0.48, filament: 0.51 },
-        { id: 4, note: 'A4', xRatio: 0.581, vibrate: 0, phase: 0, color: '#8ee5d4', activeFret: 2, temp: 0.66, filament: 0.74 },
-        { id: 5, note: 'C5', xRatio: 0.635, vibrate: 0, phase: 0, color: '#ffcf7a', activeFret: 0, temp: 0.58, filament: 0.46 },
+        { id: 0, note: 'C4', xRatio: 0.365, vibrate: 0, phase: 0, color: '#f6d890', activeFret: 1, temp: 0.62, filament: 0.45, tension: 0 },
+        { id: 1, note: 'D4', xRatio: 0.419, vibrate: 0, phase: 0, color: '#e8c474', activeFret: 0, temp: 0.55, filament: 0.42, tension: 0 },
+        { id: 2, note: 'E4', xRatio: 0.473, vibrate: 0, phase: 0, color: '#68d6c2', activeFret: 2, temp: 0.71, filament: 0.68, tension: 0 },
+        { id: 3, note: 'G4', xRatio: 0.527, vibrate: 0, phase: 0, color: '#f6d890', activeFret: 1, temp: 0.48, filament: 0.51, tension: 0 },
+        { id: 4, note: 'A4', xRatio: 0.581, vibrate: 0, phase: 0, color: '#8ee5d4', activeFret: 2, temp: 0.66, filament: 0.74, tension: 0 },
+        { id: 5, note: 'C5', xRatio: 0.635, vibrate: 0, phase: 0, color: '#ffcf7a', activeFret: 0, temp: 0.58, filament: 0.46, tension: 0 },
       ],
 
       // Dynamic visual FX
@@ -231,7 +232,9 @@ export class GameState {
       s.vibrate = 0;
       s.phase = 0;
       s.filament = 0.45;
+      s.tension = 0;
     });
+    this.data.tensionTimer = 0;
 
     this.data.targetColors = [cfg.treble.targetColor, cfg.bass.targetColor];
     this.checkMatches();

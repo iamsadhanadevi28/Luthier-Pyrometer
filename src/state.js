@@ -245,6 +245,9 @@ export class GameState {
   }
 
   spawnRipple(x, y, color = '#f6d890') {
+    if (this.data.ripples.length >= 24) {
+      this.data.ripples.shift();
+    }
     this.data.ripples.push({
       x,
       y,

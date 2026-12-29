@@ -331,9 +331,17 @@ export class GameEngine {
       return;
     }
 
-    if (event.key === 'Enter' && mode === GAME_MODES.MENU) {
-      this.state.resetSession();
-      this.state.setMode(GAME_MODES.PLAYING);
+    if (event.key === 'Enter') {
+      if (mode === GAME_MODES.MENU) {
+        this.state.loadLevel(1);
+        this.state.setMode(GAME_MODES.PLAYING);
+      } else if (mode === GAME_MODES.WON && this.state.data.level === 1) {
+        this.state.loadLevel(2);
+        this.state.setMode(GAME_MODES.PLAYING);
+      } else if (mode === GAME_MODES.FAILED) {
+        this.state.resetSession();
+        this.state.setMode(GAME_MODES.PLAYING);
+      }
       return;
     }
 

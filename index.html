@@ -15,12 +15,30 @@
       <header id="hud-overlay" class="hud-overlay hidden" aria-live="polite">
         <div class="hud-group">
           <div class="hud-badge">
-            <span class="hud-label">Resonance</span>
-            <span id="hud-score" class="hud-value">0</span>
+            <span class="hud-label">Level</span>
+            <span id="hud-level" class="hud-value">1</span>
           </div>
           <div class="hud-badge">
-            <span class="hud-label">Harmony</span>
-            <span id="hud-harmony" class="hud-value">100%</span>
+            <span class="hud-label">Target Filaments</span>
+            <div id="hud-targets" class="target-swatches" aria-label="Target filament colors"></div>
+          </div>
+          <div class="hud-badge">
+            <span class="hud-label">Kiln Temp</span>
+            <span id="hud-temp" class="hud-value">600°</span>
+          </div>
+          <div class="hud-badge">
+            <span class="hud-label">Core</span>
+            <span id="hud-core" class="hud-value">100%</span>
+          </div>
+          <div class="hud-badge progress-badge">
+            <span class="hud-label">Progress <strong id="hud-progress-text">0%</strong></span>
+            <div class="hud-progress-track">
+              <div id="hud-progress-fill" class="hud-progress-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+          <div class="hud-badge">
+            <span class="hud-label">Time</span>
+            <span id="hud-time" class="hud-value">01:30</span>
           </div>
         </div>
 

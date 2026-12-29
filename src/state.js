@@ -8,8 +8,13 @@ export class GameState {
     this.listeners = new Set();
     this.data = {
       mode: GAME_MODES.MENU,
+      level: 1,
       score: 0,
       harmony: 100,
+      coreCondition: 100,
+      progress: 0,
+      timeRemaining: 90, // seconds
+      targetColors: ['#f6d890', '#68d6c2', '#ffcf7a'],
       muted: false,
       elapsed: 0,
       autoDraft: false,
@@ -81,6 +86,7 @@ export class GameState {
 
   addScore(points) {
     this.data.score += points;
+    this.data.progress = Math.min(100, Math.round((this.data.score / 200) * 100));
     this.notify();
   }
 
@@ -106,8 +112,12 @@ export class GameState {
   }
 
   resetSession() {
+    this.data.level = 1;
     this.data.score = 0;
     this.data.harmony = 100;
+    this.data.coreCondition = 100;
+    this.data.progress = 0;
+    this.data.timeRemaining = 90;
     this.data.elapsed = 0;
     this.data.autoDraft = false;
     this.data.ripples.length = 0;

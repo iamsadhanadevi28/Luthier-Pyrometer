@@ -21,6 +21,7 @@ export class GameEngine {
     this.rafId = null;
     this.lastTime = 0;
     this.accumulator = 0;
+    this.hudSyncTimer = 0;
     this.running = false;
 
     this._onResize = () => this.renderer.resize();
@@ -81,6 +82,16 @@ export class GameEngine {
           k.heat += (k.target - k.heat) * dt * 1.4;
         } else {
           k.heat = Math.max(0.15, k.heat - dt * 0.012);
+        }
+      }
+
+      if (data.mode === GAME_MODES.PLAYING) {
+        data.timeRemaining = Math.max(0, data.timeRemaining - dt);
+        // Throttled HUD sync (~4 Hz)
+        this.hudSyncTimer += dt;
+        if (this.hudSyncTimer >= 0.25) {
+          this.hudSyncTimer = 0;
+          this.state.notify();
         }
       }
     }

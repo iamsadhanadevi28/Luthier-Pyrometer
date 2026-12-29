@@ -96,26 +96,75 @@ body {
 .hud-badge {
   display: flex;
   flex-direction: column;
-  padding: 6px 14px;
-  background: rgba(20, 12, 8, 0.72);
+  justify-content: center;
+  min-height: 44px;
+  padding: 5px 12px;
+  background: rgba(20, 12, 8, 0.84);
   border: 1px solid var(--brass-dim);
   border-radius: 8px;
   backdrop-filter: blur(4px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 
 .hud-label {
-  font-size: 0.68rem;
-  letter-spacing: 0.12em;
+  font-size: 0.64rem;
+  letter-spacing: 0.11em;
   text-transform: uppercase;
   color: var(--parchment-muted);
+  white-space: nowrap;
+}
+
+.hud-label strong {
+  color: var(--brass-bright);
+  margin-left: 4px;
 }
 
 .hud-value {
   font-family: var(--font-serif);
-  font-size: 1.15rem;
+  font-size: 1.05rem;
   font-weight: 700;
   color: var(--brass-bright);
-  line-height: 1.2;
+  line-height: 1.15;
+}
+
+.hud-value.warn {
+  color: #ff9e44;
+}
+
+.target-swatches {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.target-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(245, 235, 214, 0.75);
+  box-shadow: 0 0 8px currentColor;
+}
+
+.progress-badge {
+  min-width: 120px;
+}
+
+.hud-progress-track {
+  width: 100%;
+  height: 7px;
+  margin-top: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(212, 166, 86, 0.3);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.hud-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--teal-aether), var(--brass-bright));
+  border-radius: 999px;
+  transition: width 180ms ease;
 }
 
 /* Modals (Menu / Pause) */

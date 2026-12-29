@@ -1,6 +1,17 @@
 import { FIXED_DT, MAX_FRAME_DT, VIRTUAL_WIDTH, VIRTUAL_HEIGHT, GAME_MODES } from './config.js';
 
 /**
+ * Interactive control panel button bounds (virtual 1280x720 coordinates).
+ */
+export const CONTROL_BUTTONS = [
+  { id: 'stoke', label: 'STOKE KILN', x: 76, y: 616, w: 196, h: 52, accent: '#ff9e44' },
+  { id: 'vent', label: 'VENT STEAM', x: 292, y: 616, w: 196, h: 52, accent: '#68d6c2' },
+  { id: 'calibrate', label: 'TUNE PYROMETER', x: 508, y: 616, w: 224, h: 52, accent: '#f6d890' },
+  { id: 'chord', label: 'PULSE CHORD', x: 752, y: 616, w: 210, h: 52, accent: '#8ee5d4' },
+  { id: 'autodraft', label: 'AUTO-DRAFT', x: 982, y: 616, w: 222, h: 52, accent: '#d4a656' },
+];
+
+/**
  * Fixed-timestep game loop, input routing, and simulation update system.
  */
 export class GameEngine {
@@ -60,20 +71,30 @@ export class GameEngine {
 
   _update(dt) {
     const data = this.state.data;
-    // Ambient workshop motion continues on MENU so the scene feels alive
     if (data.mode !== GAME_MODES.PAUSED) {
       data.elapsed += dt;
       this._updateDustMotes(dt);
+
+      // Gentle ambient kiln heat drift (stabilizes if auto-draft is active)
+      for (const k of data.kilns) {
+        if (data.autoDraft) {
+          k.heat += (k.target - k.heat) * dt * 1.4;
+        } else {
+          k.heat = Math.max(0.15, k.heat - dt * 0.012);
+        }
+      }
     }
 
-    // Update string vibrations
+    // Update strings & paired filament glow decay
     for (const s of data.strings) {
       if (s.vibrate > 0.001) {
         s.phase += dt * 42;
-        s.vibrate = Math.max(0, s.vibrate - dt * 1.45);
+        s.vibrate = Math.max(0, s.vibrate - dt * 1.4);
       } else {
         s.vibrate = 0;
       }
+      // Filament slowly cools toward resting warmth
+      s.filament = Math.max(0.22, s.filament - dt * 0.045);
     }
 
     // Update acoustic ripples
@@ -102,21 +123,70 @@ export class GameEngine {
 
     const pt = this.renderer.screenToVirtual(event.clientX, event.clientY);
 
-    // Check if the click is close to any acoustic string
-    let plucked = false;
-    for (const s of data.strings) {
-      const sx = VIRTUAL_WIDTH * s.xRatio;
-      if (Math.abs(pt.x - sx) <= 24 && pt.y >= 260 && pt.y <= 590) {
-        s.vibrate = 1;
-        this.state.spawnRipple(sx, pt.y, s.color);
-        this.state.addScore(10);
-        plucked = true;
-        break;
+    // 1. Check bottom control panel buttons
+    for (const btn of CONTROL_BUTTONS) {
+      if (pt.x >= btn.x && pt.x <= btn.x + btn.w && pt.y >= btn.y && pt.y <= btn.y + btn.h) {
+        this._triggerControl(btn.id, pt.x, pt.y, btn.accent);
+        return;
       }
     }
 
-    if (!plucked) {
-      this.state.spawnRipple(pt.x, pt.y, '#68d6c2');
+    // 2. Check left kiln zones (click to stoke specific kiln)
+    if (pt.x >= 44 && pt.x <= 270) {
+      if (pt.y >= 165 && pt.y <= 345) {
+        this.state.adjustKiln(1, 0.14);
+        this.state.spawnRipple(156, 260, '#ffbe63');
+        this.state.addScore(5);
+        return;
+      }
+      if (pt.y >= 360 && pt.y <= 545) {
+        this.state.adjustKiln(0, 0.14);
+        this.state.spawnRipple(156, 455, '#ff9e44');
+        this.state.addScore(5);
+        return;
+      }
+    }
+
+    // 3. Check center soundboard strings
+    for (const s of data.strings) {
+      const sx = VIRTUAL_WIDTH * s.xRatio;
+      if (Math.abs(pt.x - sx) <= 22 && pt.y >= 195 && pt.y <= 525) {
+        s.vibrate = 1;
+        s.filament = Math.min(1, s.filament + 0.35);
+        this.state.spawnRipple(sx, pt.y, s.color);
+        this.state.addScore(10);
+        return;
+      }
+    }
+
+    // 4. Fallback ambient ripple
+    this.state.spawnRipple(pt.x, pt.y, '#68d6c2');
+  }
+
+  _triggerControl(id, x, y, color) {
+    this.state.spawnRipple(x, y, color);
+    switch (id) {
+      case 'stoke':
+        this.state.adjustKiln(0, 0.15);
+        this.state.adjustKiln(1, 0.12);
+        this.state.addScore(5);
+        break;
+      case 'vent':
+        this.state.adjustKiln(0, -0.18);
+        this.state.adjustKiln(1, -0.18);
+        this.state.spawnRipple(160, 150, '#e6f5f0');
+        break;
+      case 'calibrate':
+        this.state.calibratePyrometers();
+        break;
+      case 'chord':
+        this.state.pulseAllStrings();
+        break;
+      case 'autodraft':
+        this.state.toggleAutoDraft();
+        break;
+      default:
+        break;
     }
   }
 

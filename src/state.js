@@ -1,7 +1,7 @@
 import { GAME_MODES } from './config.js';
 
 /**
- * Centralized state management with lightweight subscription support.
+ * Centralized state management for the interactive fantasy acoustic workshop.
  */
 export class GameState {
   constructor() {
@@ -12,32 +12,42 @@ export class GameState {
       harmony: 100,
       muted: false,
       elapsed: 0,
-      // Ambient workshop particles & interactive acoustic ripples
+      autoDraft: false,
+      activeZone: null, // hover highlight id
+
+      // Two interactive kiln zones (left section)
+      kilns: [
+        { id: 'kiln-bass', label: 'BASS KILN', heat: 0.68, target: 0.72, color: '#ff9e44' },
+        { id: 'kiln-treble', label: 'TREBLE KILN', heat: 0.52, target: 0.60, color: '#ffbe63' },
+      ],
+
+      // Interactive acoustic strings + paired pyrometer & filament readouts
+      strings: [
+        { id: 0, note: 'C4', xRatio: 0.37, vibrate: 0, phase: 0, color: '#f6d890', temp: 0.62, filament: 0.35 },
+        { id: 1, note: 'D4', xRatio: 0.42, vibrate: 0, phase: 0, color: '#e8c474', temp: 0.55, filament: 0.42 },
+        { id: 2, note: 'E4', xRatio: 0.47, vibrate: 0, phase: 0, color: '#68d6c2', temp: 0.71, filament: 0.68 },
+        { id: 3, note: 'G4', xRatio: 0.52, vibrate: 0, phase: 0, color: '#f6d890', temp: 0.48, filament: 0.51 },
+        { id: 4, note: 'A4', xRatio: 0.57, vibrate: 0, phase: 0, color: '#8ee5d4', temp: 0.66, filament: 0.74 },
+        { id: 5, note: 'C5', xRatio: 0.62, vibrate: 0, phase: 0, color: '#ffcf7a', temp: 0.58, filament: 0.46 },
+      ],
+
+      // Dynamic visual FX
       ripples: [],
       dustMotes: [],
-      // Stylized acoustic soundboard strings (interactive foundation)
-      strings: [
-        { id: 0, note: 'C4', xRatio: 0.36, vibrate: 0, phase: 0, color: '#f6d890' },
-        { id: 1, note: 'D4', xRatio: 0.42, vibrate: 0, phase: 0, color: '#e8c474' },
-        { id: 2, note: 'E4', xRatio: 0.48, vibrate: 0, phase: 0, color: '#68d6c2' },
-        { id: 3, note: 'G4', xRatio: 0.54, vibrate: 0, phase: 0, color: '#f6d890' },
-        { id: 4, note: 'A4', xRatio: 0.60, vibrate: 0, phase: 0, color: '#8ee5d4' },
-        { id: 5, note: 'C5', xRatio: 0.66, vibrate: 0, phase: 0, color: '#ffcf7a' },
-      ],
     };
 
     this._initDustMotes();
   }
 
   _initDustMotes() {
-    this.data.dustMotes = Array.from({ length: 34 }, (_, i) => ({
+    this.data.dustMotes = Array.from({ length: 30 }, (_, i) => ({
       x: ((i * 97) % 1280),
       y: ((i * 151) % 720),
-      r: 1 + (i % 3) * 0.85,
-      speedY: -6 - (i % 5) * 2.5,
-      drift: 10 + (i % 4) * 6,
+      r: 1 + (i % 3) * 0.8,
+      speedY: -6 - (i % 5) * 2.2,
+      drift: 10 + (i % 4) * 5,
       phase: i * 0.7,
-      alpha: 0.18 + (i % 5) * 0.1,
+      alpha: 0.16 + (i % 5) * 0.09,
     }));
   }
 
@@ -64,19 +74,49 @@ export class GameState {
     this.notify();
   }
 
+  toggleAutoDraft() {
+    this.data.autoDraft = !this.data.autoDraft;
+    this.notify();
+  }
+
   addScore(points) {
     this.data.score += points;
     this.notify();
+  }
+
+  adjustKiln(index, delta) {
+    const k = this.data.kilns[index];
+    if (!k) return;
+    k.heat = Math.max(0.1, Math.min(1.0, k.heat + delta));
+  }
+
+  pulseAllStrings() {
+    for (const s of this.data.strings) {
+      s.vibrate = 1;
+      s.filament = Math.min(1, s.filament + 0.25);
+    }
+    this.addScore(30);
+  }
+
+  calibratePyrometers() {
+    for (const s of this.data.strings) {
+      s.temp = 0.62;
+    }
+    this.addScore(15);
   }
 
   resetSession() {
     this.data.score = 0;
     this.data.harmony = 100;
     this.data.elapsed = 0;
+    this.data.autoDraft = false;
     this.data.ripples.length = 0;
+    this.data.kilns[0].heat = 0.68;
+    this.data.kilns[1].heat = 0.52;
     for (const s of this.data.strings) {
       s.vibrate = 0;
       s.phase = 0;
+      s.filament = 0.45;
     }
     this.notify();
   }
@@ -86,7 +126,7 @@ export class GameState {
       x,
       y,
       radius: 8,
-      maxRadius: 110,
+      maxRadius: 96,
       alpha: 0.9,
       color,
     });

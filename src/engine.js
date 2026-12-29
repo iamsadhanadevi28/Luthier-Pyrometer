@@ -1,4 +1,5 @@
 import { FIXED_DT, MAX_FRAME_DT, VIRTUAL_WIDTH, VIRTUAL_HEIGHT, GAME_MODES } from './config.js';
+import { SoundEngine } from './audio.js';
 
 /**
  * Interactive control panel button bounds (virtual 1280x720 coordinates).
@@ -18,6 +19,7 @@ export class GameEngine {
   constructor(state, renderer) {
     this.state = state;
     this.renderer = renderer;
+    this.sound = new SoundEngine(state);
     this.rafId = null;
     this.lastTime = 0;
     this.accumulator = 0;
@@ -94,8 +96,10 @@ export class GameEngine {
 
         // Update fragile cores inside each kiln zone
         let minCore = 100;
+        let overheating = false;
         for (const k of data.kilns) {
           if (k.heat > k.safeMax) {
+            overheating = true;
             const excess = (k.heat - k.safeMax) * 100;
             k.core = Math.max(0, k.core - (8 + excess * 0.65) * dt);
           }
@@ -103,7 +107,12 @@ export class GameEngine {
         }
         data.coreCondition = minCore;
 
+        if (overheating) {
+          this.sound.playOverheatWarning();
+        }
+
         if (minCore <= 0) {
+          this.sound.playCoreMelt();
           this.state.setMode(GAME_MODES.FAILED);
           return;
         }
@@ -200,6 +209,8 @@ export class GameEngine {
           this.state.adjustKiln(kilnIndex, heatDelta);
 
           const isMatch = this.state.isRigMatched(s);
+          this.sound.playFretPluck(s.note, f);
+          if (isMatch) this.sound.playMatchChime();
           this.state.spawnRipple(sx, fy, isMatch ? '#68d6c2' : s.color);
           this.state.addScore(isMatch ? 25 : 10);
           this.state.checkMatches();
@@ -227,21 +238,26 @@ export class GameEngine {
       case 'stoke':
         this.state.adjustKiln(0, 0.15);
         this.state.adjustKiln(1, 0.12);
+        this.sound.playTempShift(true);
         this.state.addScore(5);
         break;
       case 'vent':
         this.state.adjustKiln(0, -0.18);
         this.state.adjustKiln(1, -0.18);
+        this.sound.playTempShift(false);
         this.state.spawnRipple(160, 150, '#e6f5f0');
         break;
       case 'calibrate':
         this.state.calibratePyrometers();
+        this.sound.playMatchChime();
         break;
       case 'chord':
         this.state.pulseAllStrings();
+        this.sound.playMatchChime();
         break;
       case 'autodraft':
         this.state.toggleAutoDraft();
+        this.sound.playTempShift(this.state.data.autoDraft);
         break;
       default:
         break;
@@ -295,6 +311,8 @@ export class GameEngine {
       this.state.adjustKiln(kilnIndex, heatDelta);
 
       const isMatch = this.state.isRigMatched(s);
+      this.sound.playFretPluck(s.note, nextFret);
+      if (isMatch) this.sound.playMatchChime();
       this.state.spawnRipple(sx, fretYs[nextFret], isMatch ? '#68d6c2' : s.color);
       this.state.addScore(isMatch ? 25 : 10);
       this.state.checkMatches();

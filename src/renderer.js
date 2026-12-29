@@ -276,30 +276,13 @@ export class Renderer {
   }
 
   _drawSoundboardPyrometerSection(ctx, stateData, t) {
-    this._drawSectionFrame(ctx, 318, 120, 644, 440, 'SOUNDBOARD & FRET PYROMETER RIG', '#68d6c2');
+    this._drawSectionFrame(ctx, 318, 120, 644, 440, 'SOUNDBOARD & FRET PYROMETER RIGS', '#68d6c2');
 
-    // Fret Pyrometer Bridge Rail (mounted above strings)
-    const railX = 392;
-    const railY = 166;
-    const railW = 496;
-    ctx.fillStyle = '#241811';
-    ctx.beginPath();
-    ctx.roundRect(railX, railY, railW, 42, 8);
-    ctx.fill();
-    ctx.strokeStyle = PALETTE.brass;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Spruce acoustic soundboard
-    const boardX = 382;
-    const boardY = 222;
-    const boardW = 516;
-    const boardH = 314;
-
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    ctx.beginPath();
-    ctx.roundRect(boardX + 6, boardY + 8, boardW, boardH, 18);
-    ctx.fill();
+    // Outer spruce soundboard backing behind all 6 rigs
+    const boardX = 352;
+    const boardY = 162;
+    const boardW = 576;
+    const boardH = 382;
 
     const spruceGrad = ctx.createLinearGradient(boardX, boardY, boardX + boardW, boardY + boardH);
     spruceGrad.addColorStop(0, PALETTE.spruceLight);
@@ -307,84 +290,128 @@ export class Renderer {
     spruceGrad.addColorStop(1, PALETTE.spruceDark);
     ctx.fillStyle = spruceGrad;
     ctx.beginPath();
-    ctx.roundRect(boardX, boardY, boardW, boardH, 18);
+    ctx.roundRect(boardX, boardY, boardW, boardH, 16);
     ctx.fill();
-
     ctx.strokeStyle = PALETTE.brassBright;
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Soundhole rosette
+    // Subtle rosette soundhole behind the middle rigs
     const holeX = VIRTUAL_WIDTH * 0.5;
-    const holeY = boardY + 158;
-    ctx.fillStyle = '#180e08';
+    const holeY = 472;
+    ctx.fillStyle = 'rgba(24, 14, 8, 0.72)';
     ctx.beginPath();
-    ctx.arc(holeX, holeY, 58, 0, Math.PI * 2);
+    ctx.arc(holeX, holeY, 44, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = PALETTE.aetherTeal;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(holeX, holeY, 68, 0, Math.PI * 2);
+    ctx.arc(holeX, holeY, 52, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Top nut & bottom bridge
-    ctx.fillStyle = PALETTE.beam;
-    ctx.fillRect(boardX + 38, boardY + 26, boardW - 76, 10);
-    ctx.fillRect(boardX + 38, boardY + boardH - 36, boardW - 76, 12);
-
-    // Draw each interactive string + paired fret pyrometer lamp
-    const topY = boardY + 32;
-    const bottomY = boardY + boardH - 30;
-    const midY = (topY + bottomY) * 0.5;
+    // Draw each of the 6 independent Soundboard-Fret Pyrometer Rigs
+    const fretLabels = ['I', 'II', 'III'];
+    const fretColors = ['#68d6c2', '#f6d890', '#ff9e44'];
+    const fretYs = [292, 344, 396];
 
     for (const s of stateData.strings) {
       const sx = VIRTUAL_WIDTH * s.xRatio;
+      const rigW = 58;
+      const rigX = sx - rigW * 0.5;
+      const activeColor = fretColors[s.activeFret] || s.color;
 
-      // Pyrometer lamp & temp readout directly above each string
-      const lampColor = s.temp > 0.68 ? '#ff9e44' : s.temp < 0.5 ? '#68d6c2' : '#f6d890';
-      ctx.fillStyle = lampColor;
+      // 1. Rig brass chassis housing
+      ctx.save();
+      ctx.fillStyle = 'rgba(24, 15, 9, 0.82)';
       ctx.beginPath();
-      ctx.arc(sx, railY + 15, 7, 0, Math.PI * 2);
+      ctx.roundRect(rigX, 178, rigW, 350, 10);
       ctx.fill();
-      ctx.strokeStyle = '#180e08';
+      ctx.strokeStyle = 'rgba(212, 166, 86, 0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // 2. Filament display capsule at top of rig
+      ctx.fillStyle = '#120a06';
+      ctx.beginPath();
+      ctx.roundRect(rigX + 8, 188, rigW - 16, 26, 6);
+      ctx.fill();
+      ctx.strokeStyle = activeColor;
       ctx.lineWidth = 1.5;
       ctx.stroke();
+
+      // Glowing filament coil inside capsule
+      const glowPulse = 0.78 + Math.sin(t * 4 + s.id) * 0.22;
+      ctx.strokeStyle = activeColor;
+      ctx.shadowColor = activeColor;
+      ctx.shadowBlur = 10 * s.filament * glowPulse;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(sx - 12, 201);
+      ctx.lineTo(sx - 6, 195);
+      ctx.lineTo(sx, 207);
+      ctx.lineTo(sx + 6, 195);
+      ctx.lineTo(sx + 12, 201);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // 3. Temperature indicator bar + live ° readout
+      const barX = rigX + 9;
+      const barY = 224;
+      const barW = rigW - 18;
+      ctx.fillStyle = '#120a06';
+      ctx.fillRect(barX, barY, barW, 8);
+      ctx.fillStyle = s.temp > 0.7 ? '#ff9e44' : s.temp < 0.5 ? '#68d6c2' : '#f6d890';
+      ctx.fillRect(barX, barY, barW * s.temp, 8);
 
       ctx.fillStyle = PALETTE.parchment;
       ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(s.note, sx, railY + 34);
+      ctx.fillText(`${s.note} · ${Math.round(s.temp * 1000)}°`, sx, 248);
 
-      // Vibrating resonant string
-      const offset = Math.sin(s.phase) * s.vibrate * 13;
-      ctx.save();
-      ctx.strokeStyle = s.vibrate > 0.05 ? s.color : '#f5ebd6';
-      ctx.lineWidth = 2.2 + s.vibrate * 2;
+      // 4. Resonant string running down the center of the rig
+      const offset = Math.sin(s.phase) * s.vibrate * 8;
+      ctx.strokeStyle = s.vibrate > 0.05 ? activeColor : '#f5ebd6';
+      ctx.lineWidth = 2.2 + s.vibrate * 1.8;
       if (s.vibrate > 0.05) {
-        ctx.shadowColor = s.color;
-        ctx.shadowBlur = 12 * s.vibrate;
+        ctx.shadowColor = activeColor;
+        ctx.shadowBlur = 10 * s.vibrate;
       }
       ctx.beginPath();
-      ctx.moveTo(sx, topY);
-      ctx.quadraticCurveTo(sx + offset, midY, sx, bottomY);
+      ctx.moveTo(sx, 258);
+      ctx.quadraticCurveTo(sx + offset, 385, sx, 512);
       ctx.stroke();
-      ctx.restore();
+      ctx.shadowBlur = 0;
 
-      // Tuning peg dot
+      // 5. Three visually distinguishable fret controls (I, II, III)
+      for (let f = 0; f < 3; f++) {
+        const fy = fretYs[f];
+        const isActive = s.activeFret === f;
+        const fc = fretColors[f];
+
+        ctx.fillStyle = isActive ? fc : '#342115';
+        ctx.beginPath();
+        ctx.roundRect(sx - 18, fy - 14, 36, 28, f === 1 ? 6 : 12);
+        ctx.fill();
+
+        ctx.strokeStyle = isActive ? '#fff7d6' : 'rgba(212, 166, 86, 0.45)';
+        ctx.lineWidth = isActive ? 2.2 : 1.3;
+        ctx.stroke();
+
+        ctx.fillStyle = isActive ? '#1b1109' : PALETTE.parchment;
+        ctx.font = 'bold 12px "Palatino Linotype", Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(fretLabels[f], sx, fy);
+      }
+
+      // Bridge pin at bottom of rig
       ctx.fillStyle = PALETTE.brassBright;
       ctx.beginPath();
-      ctx.arc(sx, topY - 14, 4.5, 0, Math.PI * 2);
+      ctx.arc(sx, 512, 4.5, 0, Math.PI * 2);
       ctx.fill();
-    }
 
-    // Pyrometer laser/heat guide tick on right edge of soundboard
-    const scanY = boardY + 60 + ((Math.sin(t * 0.9) + 1) * 0.5) * (boardH - 120);
-    ctx.strokeStyle = 'rgba(104, 214, 194, 0.32)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(boardX + 18, scanY);
-    ctx.lineTo(boardX + boardW - 18, scanY);
-    ctx.stroke();
+      ctx.restore();
+    }
   }
 
   _drawFilamentSection(ctx, stateData, t) {

@@ -158,12 +158,30 @@ export class GameEngine {
       }
     }
 
-    // 3. Check center soundboard strings
+    // 3. Check soundboard-fret pyrometer rigs (fret controls & strings)
+    const fretYs = [292, 344, 396];
+    const fretTemps = [0.42, 0.62, 0.84];
     for (const s of data.strings) {
       const sx = VIRTUAL_WIDTH * s.xRatio;
-      if (Math.abs(pt.x - sx) <= 22 && pt.y >= 195 && pt.y <= 525) {
+
+      // Check the 3 distinct fret controls (I, II, III) along each rig
+      for (let f = 0; f < fretYs.length; f++) {
+        const fy = fretYs[f];
+        if (Math.abs(pt.x - sx) <= 22 && Math.abs(pt.y - fy) <= 18) {
+          s.activeFret = f;
+          s.temp = fretTemps[f];
+          s.vibrate = 1;
+          s.filament = Math.min(1, s.filament + 0.35);
+          this.state.spawnRipple(sx, fy, s.color);
+          this.state.addScore(15);
+          return;
+        }
+      }
+
+      // Check plucking the string body directly
+      if (Math.abs(pt.x - sx) <= 20 && pt.y >= 245 && pt.y <= 525) {
         s.vibrate = 1;
-        s.filament = Math.min(1, s.filament + 0.35);
+        s.filament = Math.min(1, s.filament + 0.3);
         this.state.spawnRipple(sx, pt.y, s.color);
         this.state.addScore(10);
         return;

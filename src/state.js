@@ -21,11 +21,11 @@ export const LEVELS = [
     id: 2,
     name: 'The Resonant Forge',
     activeKilnCount: 2, // Dual active kilns for the full challenge
-    timeLimit: 75,
+    timeLimit: 65, // Tighter 65s timer
     ambientSpeed: 0.72, // Brisk expansion/contraction cycles in Level 2
-    treble: { targetFret: 1, targetColor: '#f6d890', targetName: 'GOLD', heat: 0.58, target: 0.62, safeMax: 0.78 },
-    bass: { targetFret: 0, targetColor: '#68d6c2', targetName: 'TEAL', heat: 0.64, target: 0.58, safeMax: 0.78 },
-    startFrets: [2, 0, 2, 1, 2, 1],
+    treble: { targetFret: 1, targetColor: '#f6d890', targetName: 'GOLD', heat: 0.60, target: 0.62, safeMax: 0.76 },
+    bass: { targetFret: 0, targetColor: '#68d6c2', targetName: 'TEAL', heat: 0.66, target: 0.58, safeMax: 0.76 },
+    startFrets: [2, 0, 2, 1, 2, 1], // All 6 rigs start unmatched across both lanes
   },
 ];
 

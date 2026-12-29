@@ -208,14 +208,27 @@ export class Renderer {
     const heat = kiln.heat;
 
     ctx.save();
-    // Stone housing
+    // Stone housing (border flashes teal when closer to target, coral/red when farther)
     ctx.fillStyle = '#2d211a';
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, 10);
     ctx.fill();
-    ctx.strokeStyle = PALETTE.brassDark;
-    ctx.lineWidth = 2;
+    if (kiln.feedback === 'closer') {
+      ctx.strokeStyle = '#68d6c2';
+      ctx.lineWidth = 3;
+      ctx.shadowColor = '#68d6c2';
+      ctx.shadowBlur = 12;
+    } else if (kiln.feedback === 'farther') {
+      ctx.strokeStyle = '#ff6b57';
+      ctx.lineWidth = 3;
+      ctx.shadowColor = '#ff6b57';
+      ctx.shadowBlur = 12;
+    } else {
+      ctx.strokeStyle = PALETTE.brassDark;
+      ctx.lineWidth = 2;
+    }
     ctx.stroke();
+    ctx.shadowBlur = 0;
 
     // Glowing furnace arch
     const fireR = 38 + heat * 20;
@@ -260,12 +273,25 @@ export class Renderer {
     ctx.textAlign = 'right';
     ctx.fillText(`${Math.round(heat * 1000)}°`, x + w - 12, y + 20);
 
-    // Compact horizontal heat bar
+    // Compact horizontal heat bar + target temperature marker tick
     const barW = w - 24;
     ctx.fillStyle = '#160d08';
     ctx.fillRect(x + 12, y + 32, barW, 8);
     ctx.fillStyle = kiln.color;
     ctx.fillRect(x + 12, y + 32, barW * heat, 8);
+
+    // Target temperature notch
+    const targetX = x + 12 + barW * kiln.target;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(targetX - 1.5, y + 29, 3, 14);
+
+    // Live closer/farther feedback tag
+    if (kiln.feedback) {
+      ctx.fillStyle = kiln.feedback === 'closer' ? '#68d6c2' : '#ff6b57';
+      ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(kiln.feedback === 'closer' ? '▲ CLOSER' : '▼ FARTHER', x + w - 12, y + 86);
+    }
 
     // Required target filament color badge
     ctx.fillStyle = 'rgba(16, 10, 6, 0.85)';

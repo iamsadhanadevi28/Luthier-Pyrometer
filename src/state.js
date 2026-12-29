@@ -26,10 +26,10 @@ export class GameState {
       autoDraft: false,
       activeZone: null, // hover highlight id
 
-      // Two interactive kiln zones (left section) — each displays a required target color
+      // Two interactive kiln zones (left section) — each displays a required target color & temperature
       kilns: [
-        { id: 'kiln-bass', label: 'BASS KILN', heat: 0.68, target: 0.72, color: '#ff9e44', targetFret: 2, targetColor: '#ff9e44', targetName: 'AMBER' },
-        { id: 'kiln-treble', label: 'TREBLE KILN', heat: 0.52, target: 0.60, color: '#ffbe63', targetFret: 0, targetColor: '#68d6c2', targetName: 'TEAL' },
+        { id: 'kiln-bass', label: 'BASS KILN', heat: 0.68, target: 0.72, color: '#ff9e44', targetFret: 2, targetColor: '#ff9e44', targetName: 'AMBER', feedback: null, feedbackTimer: 0 },
+        { id: 'kiln-treble', label: 'TREBLE KILN', heat: 0.52, target: 0.60, color: '#ffbe63', targetFret: 0, targetColor: '#68d6c2', targetName: 'TEAL', feedback: null, feedbackTimer: 0 },
       ],
 
       // Interactive soundboard-fret pyrometer rigs (6 rigs across the center bay)
@@ -118,7 +118,13 @@ export class GameState {
   adjustKiln(index, delta) {
     const k = this.data.kilns[index];
     if (!k) return;
+    const oldDist = Math.abs(k.heat - k.target);
     k.heat = Math.max(0.1, Math.min(1.0, k.heat + delta));
+    const newDist = Math.abs(k.heat - k.target);
+    if (Math.abs(newDist - oldDist) > 0.002) {
+      k.feedback = newDist < oldDist ? 'closer' : 'farther';
+      k.feedbackTimer = 1.25;
+    }
   }
 
   pulseAllStrings() {

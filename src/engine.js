@@ -83,6 +83,10 @@ export class GameEngine {
         } else {
           k.heat = Math.max(0.15, k.heat - dt * 0.012);
         }
+        if (k.feedbackTimer > 0) {
+          k.feedbackTimer = Math.max(0, k.feedbackTimer - dt);
+          if (k.feedbackTimer === 0) k.feedback = null;
+        }
       }
 
       if (data.mode === GAME_MODES.PLAYING) {
@@ -172,6 +176,11 @@ export class GameEngine {
           s.temp = fretTemps[f];
           s.vibrate = 1;
           s.filament = Math.min(1, s.filament + 0.35);
+
+          // Fret interactions influence linked kiln zone temperature
+          const kilnIndex = s.id < 3 ? 1 : 0; // Treble Kiln (1) for C4-E4, Bass Kiln (0) for G4-C5
+          const heatDelta = f === 0 ? -0.07 : f === 2 ? 0.08 : (this.state.data.kilns[kilnIndex].target - this.state.data.kilns[kilnIndex].heat) * 0.25;
+          this.state.adjustKiln(kilnIndex, heatDelta);
 
           const isMatch = this.state.isRigMatched(s);
           this.state.spawnRipple(sx, fy, isMatch ? '#68d6c2' : s.color);

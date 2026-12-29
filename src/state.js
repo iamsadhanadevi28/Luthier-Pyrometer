@@ -11,11 +11,11 @@ export const LEVELS = [
     id: 1,
     name: 'The Warm Hearth',
     activeKilnCount: 1, // Single primary kiln target for a calm introduction
-    timeLimit: 120,
-    ambientSpeed: 0.16,
-    treble: { targetFret: 0, targetColor: '#68d6c2', targetName: 'TEAL', heat: 0.50, target: 0.58, safeMax: 0.88 },
-    bass: { targetFret: 0, targetColor: '#68d6c2', targetName: 'TEAL', heat: 0.42, target: 0.50, safeMax: 0.88 },
-    startFrets: [1, 0, 1, 2, 0, 1],
+    timeLimit: 150, // Generous 2m 30s timer
+    ambientSpeed: 0.14, // Very relaxed ambient cycle
+    treble: { targetFret: 0, targetColor: '#68d6c2', targetName: 'TEAL', heat: 0.50, target: 0.58, safeMax: 0.90 },
+    bass: { targetFret: 0, targetColor: '#68d6c2', targetName: 'TEAL', heat: 0.42, target: 0.50, safeMax: 0.90 },
+    startFrets: [0, 0, 1, 0, 1, 0], // Only 2 adjustments needed to complete Level 1
   },
   {
     id: 2,

@@ -69,6 +69,7 @@ export class Renderer {
     this._drawControlPanel(ctx, stateData);
 
     // Dynamic FX
+    this._drawAmbientBadge(ctx, stateData);
     this._drawAcousticRipples(ctx, stateData.ripples);
     this._drawDustMotes(ctx, stateData.dustMotes, t);
     this._drawVignette(ctx);
@@ -627,6 +628,28 @@ export class Renderer {
       VIRTUAL_WIDTH * 0.5,
       681
     );
+    ctx.restore();
+  }
+
+  _drawAmbientBadge(ctx, stateData) {
+    const isExp = stateData.ambientPhase === 'EXPANSION';
+    const color = isExp ? '#ff9e44' : '#68d6c2';
+    const label = isExp ? 'CYCLE: EXPANSION ▲' : 'CYCLE: CONTRACTION ▼';
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 11, 7, 0.9)';
+    ctx.beginPath();
+    ctx.roundRect(536, 72, 208, 28, 14);
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.font = 'bold 11px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, 640, 86);
     ctx.restore();
   }
 

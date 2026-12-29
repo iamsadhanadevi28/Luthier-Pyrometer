@@ -24,6 +24,8 @@ export class GameState {
       muted: false,
       elapsed: 0,
       autoDraft: false,
+      ambientDrift: 0, // -1 (contraction/cooling) to +1 (expansion/warming)
+      ambientPhase: 'EXPANSION',
       activeZone: null, // hover highlight id
 
       // Two interactive kiln zones (left section) — each contains a fragile core with a safe temperature range

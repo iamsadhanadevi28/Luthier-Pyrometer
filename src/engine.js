@@ -78,12 +78,17 @@ export class GameEngine {
       data.elapsed += dt;
       this._updateDustMotes(dt);
 
-      // Gentle ambient kiln heat drift (stabilizes if auto-draft is active)
+      // Ambient temperature cycle: gentle Expansion (warming) & Contraction (cooling) phases
+      data.ambientDrift = Math.sin(data.elapsed * 0.32);
+      data.ambientPhase = data.ambientDrift >= 0 ? 'EXPANSION' : 'CONTRACTION';
+
+      // Apply ambient influence gradually to each kiln zone
       for (const k of data.kilns) {
         if (data.autoDraft) {
           k.heat += (k.target - k.heat) * dt * 1.4;
         } else {
-          k.heat = Math.max(0.15, k.heat - dt * 0.012);
+          const ambientForce = data.ambientDrift * 0.022;
+          k.heat = Math.max(0.12, Math.min(1.0, k.heat + ambientForce * dt));
         }
         if (k.feedbackTimer > 0) {
           k.feedbackTimer = Math.max(0, k.feedbackTimer - dt);

@@ -50,6 +50,7 @@ export class GameState {
       muted: false,
       elapsed: 0,
       autoDraft: false,
+      guideStep: 0, // 0..3 active steps in Level 1, 4 = dismissed
       ambientDrift: 0, // -1 (contraction/cooling) to +1 (expansion/warming)
       ambientPhase: 'EXPANSION',
       activeZone: null, // hover highlight id
@@ -198,6 +199,7 @@ export class GameState {
     this.data.failReason = '';
     this.data.elapsed = 0;
     this.data.autoDraft = false;
+    this.data.guideStep = cfg.id === 1 ? 0 : 4;
     this.data.ripples.length = 0;
 
     // Apply Bass Kiln (index 0) and Treble Kiln (index 1)

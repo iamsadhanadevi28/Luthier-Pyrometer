@@ -70,6 +70,7 @@ export class Renderer {
 
     // Dynamic FX
     this._drawAmbientBadge(ctx, stateData);
+    this._drawGuidedOverlay(ctx, stateData, t);
     this._drawAcousticRipples(ctx, stateData.ripples);
     this._drawDustMotes(ctx, stateData.dustMotes, t);
     this._drawVignette(ctx);
@@ -628,6 +629,66 @@ export class Renderer {
       VIRTUAL_WIDTH * 0.5,
       681
     );
+    ctx.restore();
+  }
+
+  _drawGuidedOverlay(ctx, stateData, t) {
+    if (stateData.level !== 1 || stateData.guideStep >= 4) return;
+
+    const steps = [
+      {
+        text: '1/4 · Click fret I / II / III on any rig (or press 1–6) to tune its filament.',
+        ring: { x: 438, y: 274, w: 58, h: 146 },
+      },
+      {
+        text: '2/4 · Match all 6 rigs to the Treble Kiln target color (TEAL).',
+        ring: { x: 52, y: 214, w: 210, h: 28 },
+      },
+      {
+        text: '3/4 · Keep heat below the red safe-max notch! Press [V] to Vent Steam.',
+        ring: { x: 52, y: 194, w: 210, h: 20 },
+      },
+      {
+        text: '4/4 · Protect the glowing crystal core! Melting it ends the attempt.',
+        ring: { x: 112, y: 254, w: 90, h: 72 },
+      },
+    ];
+
+    const step = steps[stateData.guideStep];
+    if (!step) return;
+
+    const pulse = 0.65 + Math.sin(t * 5) * 0.35;
+
+    // Pulsing golden visual highlight around the referenced element
+    ctx.save();
+    ctx.strokeStyle = `rgba(246, 216, 144, ${pulse})`;
+    ctx.lineWidth = 3;
+    ctx.shadowColor = '#f6d890';
+    ctx.shadowBlur = 14 * pulse;
+    ctx.beginPath();
+    ctx.roundRect(step.ring.x, step.ring.y, step.ring.w, step.ring.h, 8);
+    ctx.stroke();
+    ctx.restore();
+
+    // Compact clickable instruction pill at top of center bay
+    ctx.save();
+    ctx.fillStyle = 'rgba(20, 12, 8, 0.94)';
+    ctx.beginPath();
+    ctx.roundRect(352, 122, 576, 30, 8);
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.brassBright;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    ctx.fillStyle = PALETTE.parchment;
+    ctx.font = 'bold 11.5px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(step.text, 366, 137);
+
+    ctx.fillStyle = '#68d6c2';
+    ctx.textAlign = 'right';
+    ctx.fillText(stateData.guideStep < 3 ? 'NEXT [N] ›' : 'GOT IT [N] ✓', 914, 137);
     ctx.restore();
   }
 

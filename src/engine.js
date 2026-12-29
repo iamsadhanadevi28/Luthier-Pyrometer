@@ -187,6 +187,13 @@ export class GameEngine {
 
     const pt = this.renderer.screenToVirtual(event.clientX, event.clientY);
 
+    // 0. Check guided instruction dismiss/next pill in Level 1
+    if (data.level === 1 && data.guideStep < 4 && pt.x >= 352 && pt.x <= 928 && pt.y >= 122 && pt.y <= 152) {
+      data.guideStep = (data.guideStep + 1);
+      this.state.notify();
+      return;
+    }
+
     // 1. Check bottom control panel buttons
     for (const btn of CONTROL_BUTTONS) {
       if (pt.x >= btn.x && pt.x <= btn.x + btn.w && pt.y >= btn.y && pt.y <= btn.y + btn.h) {
@@ -350,5 +357,9 @@ export class GameEngine {
       event.preventDefault();
       this._triggerControl('chord', 857, 642, '#8ee5d4');
     } else if (key === 'a') this._triggerControl('autodraft', 1093, 642, '#d4a656');
+    else if (key === 'n' && this.state.data.level === 1 && this.state.data.guideStep < 4) {
+      this.state.data.guideStep += 1;
+      this.state.notify();
+    }
   }
 }
